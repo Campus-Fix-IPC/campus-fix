@@ -51,8 +51,13 @@ npx expo-doctor         # diagnosticar problemas de configuração
 src/
 ├── app/                # telas (Expo Router): cada arquivo é uma rota
 │   ├── _layout.tsx     # layout raiz: carrega as fontes e define o Stack
-│   └── index.tsx       # tela inicial (showcase do design system)
+│   ├── index.tsx       # login e entrada por perfil
+│   ├── (utilizador)/   # rotas protegidas dos Módulos 1–3
+│   ├── servicos/      # fila e detalhe técnico do Módulo 4
+│   └── design-system.tsx # catálogo de componentes
 ├── components/         # componentes do design system, um por pasta
+├── data/               # contas de demonstração e dados locais partilhados
+├── screens/            # elementos partilhados entre rotas
 ├── theme/              # tokens: cores, tipografia, espaçamentos e raios
 └── assets/
     ├── icons/          # ícones SVG 24×24 (usam currentColor)
@@ -67,6 +72,49 @@ O alias `@/` aponta para `src/`:
 import { colors, spacing } from '@/theme';
 import { Icon } from '@/components/Icon';
 ```
+
+## Rotas da aplicação
+
+| Rota | Ficheiro | Acesso | Ecrã |
+|---|---|---|---|
+| `/` | `src/app/index.tsx` | Público | Login. Uma sessão válida abre o ecrã inicial do perfil. |
+| `/design-system` | `src/app/design-system.tsx` | Público | Catálogo de componentes reutilizáveis. |
+| `/inicio` | `src/app/(utilizador)/inicio.tsx` | Utilizador comum | Página inicial dos Módulos 1, 2 e 3. |
+| `/reportar` | `src/app/(utilizador)/reportar.tsx` | Utilizador comum | Ponto de entrada para o formulário do Módulo 1. |
+| `/ocorrencias` | `src/app/(utilizador)/ocorrencias/index.tsx` | Utilizador comum | Lista geral de ocorrências. |
+| `/ocorrencias/[id]` | `src/app/(utilizador)/ocorrencias/[id].tsx` | Utilizador comum | Detalhe de uma ocorrência da lista geral. |
+| `/minhas-ocorrencias` | `src/app/(utilizador)/minhas-ocorrencias/index.tsx` | Utilizador comum | Lista de ocorrências submetidas pela conta atual. |
+| `/minhas-ocorrencias/[id]` | `src/app/(utilizador)/minhas-ocorrencias/[id].tsx` | Autor da ocorrência | Detalhes e histórico de uma ocorrência própria. |
+| `/servicos` | `src/app/servicos/index.tsx` | Técnico | Fila de trabalho do serviço autenticado. |
+| `/servicos/[id]` | `src/app/servicos/[id].tsx` | Técnico do serviço responsável | Detalhe, atualização de estado e registo de resolução. |
+
+`[id]` recebe um identificador como `CF-001`. O grupo `(utilizador)` organiza os ecrãs protegidos e fica fora do caminho da URL. Os ficheiros `_layout.tsx` definem os navegadores e as regras de acesso. O Expo Router também gera a rota auxiliar `/_sitemap` e o ecrã para URLs desconhecidas.
+
+**Atualização obrigatória:** ao adicionar, renomear ou remover um ecrã, atualize esta tabela no mesmo commit. Registe a rota, o ficheiro, o perfil autorizado e a finalidade. Confira também os links de navegação e a proteção de acesso. O comando `npx expo start` regenera os tipos de rotas.
+
+## Demonstração do Módulo 4
+
+As quatro contas de demonstração usam inicialmente a palavra-passe `CampusFix2026`. Para atribuir uma palavra-passe diferente, altere o campo `password` da conta pretendida em [`src/data/demo.ts`](src/data/demo.ts). A alteração aplica-se ao próximo login dessa conta. Termine a sessão para testar a nova palavra-passe.
+
+| Email | Perfil | Acesso |
+|---|---|---|
+| `joao@campusfix.test` | Utilizador comum | Consultas gerais e ocorrências do João |
+| `ines@campusfix.test` | Utilizador comum | Consultas gerais e ocorrências da Inês |
+| `manutencao@campusfix.test` | Técnico | Limpeza, Infraestruturas, Iluminação e Climatização |
+| `tecnologia@campusfix.test` | Técnico | Informática e Multimédia |
+
+1. Entre como técnico de Manutenção e abra a ocorrência `CF-001` na fila. Pode combinar os filtros de estado, categoria e antiguidade.
+2. Selecione **Resolvida**, preencha o resumo técnico e guarde. O histórico apresenta a hora de conclusão e o nome do técnico.
+3. Termine sessão, entre como João e abra `CF-001` em **Consultar ocorrências** ou **Minhas ocorrências**. O estado atualizado aparece nas duas listas e nos detalhes. Em **Minhas ocorrências**, o histórico também apresenta o resumo técnico.
+4. Feche e volte a abrir a app para confirmar que a sessão e a alteração continuam disponíveis.
+
+O AsyncStorage guarda a sessão e as ocorrências na instalação local ou no perfil do navegador. Terminar sessão só remove a sessão. A sincronização acontece entre ecrãs, contas e separadores abertos na mesma origem web. Ao recarregar um separador, a app restaura a última sessão guardada nesse navegador. Cada dispositivo ou perfil de navegador tem os seus próprios dados de demonstração.
+
+### Integração com os outros módulos
+
+- **Módulo 1**: a rota `/reportar` é o ponto de entrada para o formulário. O formulário chama `campusStore.createOccurrence({ category, description, location, photoUris })` de `@/data/useCampus`. O armazenamento atribui o ID, o autor, a data e o estado inicial `submetida`. A categoria determina a fila que recebe a ocorrência.
+- **Módulos 2 e 3**: `useCampus()` fornece a sessão e as ocorrências disponíveis. A lista geral usa `occurrences` e a lista pessoal filtra por `reporterId === user.id`. `occurrence.history` contém as alterações e os resumos técnicos. Os ecrãs atuais demonstram a leitura destes dados.
+- **RF10**: `campusStore.subscribeToStatusChanges(listener)` chama o consumidor após gravar a atualização e devolve uma função para remover a subscrição. O evento tem ID, ocorrência, autor original (`reporterId`), estado anterior, estado atual, data/hora e técnico. O mesmo evento fica no histórico. O envio de push fica a cargo da integração RF10.
 
 ## Design system
 
@@ -107,7 +155,7 @@ Cada componente fica em `src/components/<Nome>/` e pode ser importado de `@/comp
 import { Button, StatusBadge, TextField } from '@/components';
 ```
 
-A tela inicial (`src/app/index.tsx`) é um catálogo com todos os componentes, variantes e estados. Abra o app para vê-los.
+Abra **Catálogo de componentes** no ecrã de login, na página inicial do utilizador ou na fila de trabalho. Na web, também é possível abrir diretamente `/design-system`.
 
 **Botões e ações**
 
@@ -156,6 +204,10 @@ A tela inicial (`src/app/index.tsx`) é um catálogo com todos os componentes, v
 | `Logo` | logótipo | `variant` (`full` \| `campus-fix` \| `campus-fix-shadow`), `width` ou `height` |
 
 Os componentes são controlados: o estado (valor selecionado, aba ativa, modal aberto) fica na tela que os usa, e eles só avisam mudanças pelos callbacks (`onChange`, `onPress`…).
+
+## Registo de implementação
+
+O registo de 7 de dezembro de 2026 reúne o escopo do Módulo 4, os ficheiros alterados, os comandos de verificação e o roteiro de demonstração. [Módulo 4 — Gestão pelos Serviços Responsáveis](docs/2026-12-07-modulo-4.md)
 
 ## Convenções
 
