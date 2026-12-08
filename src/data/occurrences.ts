@@ -50,16 +50,34 @@ export type Resolution = {
     completedBy: Actor;
 };
 
-export type StatusChangeEvent = {
+type OccurrenceEventDetails = {
     id: string;
-    type: 'occurrence.status-changed';
     occurrenceId: string;
     reporterId: string;
     previousStatus: OccurrenceStatus;
-    status: TechnicalStatus;
     changedAt: string;
     changedBy: Actor;
+};
+
+export type StatusChangeEvent = OccurrenceEventDetails & {
+    type: 'occurrence.status-changed';
+    status: TechnicalStatus;
+    note?: string;
     resolution?: Resolution;
+};
+
+export type OccurrenceEvent = StatusChangeEvent | (OccurrenceEventDetails & {
+    type: 'occurrence.note-added';
+    status: OccurrenceStatus;
+    note: string;
+});
+
+export type OccurrenceUpdate = {
+    id: string;
+    previousStatus: OccurrenceStatus;
+    status?: TechnicalStatus;
+    note?: string;
+    summary?: string;
 };
 
 export type Occurrence = NewOccurrence & {
@@ -68,7 +86,7 @@ export type Occurrence = NewOccurrence & {
     createdAt: string;
     status: OccurrenceStatus;
     resolution?: Resolution;
-    history: readonly StatusChangeEvent[];
+    history: readonly OccurrenceEvent[];
 };
 
 export const dayInMs = 24 * 60 * 60 * 1000;
