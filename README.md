@@ -114,7 +114,25 @@ O AsyncStorage guarda a sessão e as ocorrências na instalação local ou no pe
 
 - **Módulo 1**: a rota `/reportar` é o ponto de entrada para o formulário. O formulário chama `campusStore.createOccurrence({ category, description, location, photoUris })` de `@/data/useCampus`. O armazenamento atribui o ID, o autor, a data e o estado inicial `submetida`. A categoria determina a fila que recebe a ocorrência.
 - **Módulos 2 e 3**: `useCampus()` fornece a sessão e as ocorrências disponíveis. A lista geral usa `occurrences` e a lista pessoal filtra por `reporterId === user.id`. `occurrence.history` contém as alterações e os resumos técnicos. Os ecrãs atuais demonstram a leitura destes dados.
-- **RF10**: `campusStore.subscribeToStatusChanges(listener)` chama o consumidor após gravar a atualização e devolve uma função para remover a subscrição. O evento tem ID, ocorrência, autor original (`reporterId`), estado anterior, estado atual, data/hora e técnico. O mesmo evento fica no histórico. O envio de push fica a cargo da integração RF10.
+- **RF09**: a equipa responsável pode deixar uma nota no estado atual ou ao mudar o estado. A resolução continua a exigir um resumo técnico. O histórico pessoal apresenta as alterações e notas, da mais recente à mais antiga.
+- **RF10**: o servidor partilhado guarda a atualização e os envios na mesma transação. As notificações são enviadas aos dispositivos que o autor registou, com tentativas de reenvio e verificação dos recibos do Expo.
+
+### Usar o servidor partilhado e as notificações push
+
+O modo local de demonstração funciona sem servidor. Para partilhar ocorrências entre dispositivos, execute `npm run server` num ambiente com Node.js 22.13 ou superior e defina `EXPO_PUBLIC_CAMPUS_API_URL` no app com o endereço dessa API. Na web local, pode usar `http://localhost:3000`. Use o mesmo endereço acessível por HTTPS em todos os dispositivos numa instalação partilhada.
+
+O servidor usa uma base SQLite, por omissão em `.expo/campus.sqlite`. Pode configurar `CAMPUS_FIX_DATABASE` para apontar para um volume persistente, `CAMPUS_FIX_HOST` e `CAMPUS_FIX_PORT` para o endereço de escuta, e `CAMPUS_FIX_ACCOUNT_PASSWORDS` para substituir as palavras-passe de demonstração no servidor. Esse último valor é um objeto JSON com uma palavra-passe por ID de conta. Defina-o antes de disponibilizar a API em rede. A sessão e as ocorrências do modo local permanecem na respetiva instalação.
+
+Para validar o RF10 num dispositivo físico:
+
+1. Associe o app a um projeto Expo com `npx eas-cli@latest init`. Configure identificadores e credenciais push APNs para iOS ou FCM V1 para Android. No Android, configure também `android.googleServicesFile` no app com o ficheiro Firebase do projeto. Se ativar a segurança adicional do Expo Push Service, defina `EXPO_PUSH_ACCESS_TOKEN` apenas no servidor.
+2. Gere e instale uma build nativa com as credenciais e o endereço do servidor. Consulte o [guia de configuração de push do Expo](https://docs.expo.dev/push-notifications/push-notifications-setup/).
+3. Na build instalada, inicie sessão como João e, em **Minhas Ocorrências**, escolha **Ativar notificações** e autorize o dispositivo.
+4. Num segundo dispositivo ou navegador ligado à mesma API, entre como técnico de Manutenção. Em `CF-001`, altere o estado ou deixe uma nota. No dispositivo do João, toque no aviso para abrir o pedido e ver a atualização no histórico.
+
+A permissão pode ser desativada em **Minhas Ocorrências**. Terminar sessão revoga o registo push dessa sessão. O envio é nativo para Android e iOS. O acesso web usa a mesma API e o mesmo histórico.
+
+Para verificar os tipos do servidor, execute `npx tsc --noEmit -p server/tsconfig.json`.
 
 ## Design system
 

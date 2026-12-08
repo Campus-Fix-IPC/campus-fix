@@ -6,6 +6,7 @@ import { useCampus } from '@/data/useCampus';
 
 import { OccurrenceDetails, OccurrenceHistory } from './OccurrenceDetails';
 import { OccurrenceList } from './OccurrenceList';
+import { OccurrenceNotifications } from './OccurrenceNotifications';
 import { Panel, Screen, styles } from './Screen';
 
 function useVisibleOccurrences(own: boolean) {
@@ -25,6 +26,7 @@ export function CommonOccurrences({ own = false }: { own?: boolean }) {
 
     return (
         <Screen header={<AppHeader variant="back-title" title={title} onBack={goBack} />}>
+            {own ? <OccurrenceNotifications /> : null}
             <OccurrenceList occurrences={[...occurrences].sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
                 empty={own ? 'Ainda não submeteu ocorrências.' : 'Ainda não há ocorrências.'}
                 onOpen={(id) => router.push({ pathname, params: { id } })} />

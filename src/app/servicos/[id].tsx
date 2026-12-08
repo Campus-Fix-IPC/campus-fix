@@ -35,26 +35,32 @@ export default function ServiceOccurrenceScreen() {
 
 function StatusForm({ occurrence }: { occurrence: Occurrence }) {
     const [change, setChange] = useState<{ status: TechnicalStatus; previousStatus: OccurrenceStatus } | null>(null);
-    const [summary, setSummary] = useState('');
+    const [note, setNote] = useState('');
     const [summaryError, setSummaryError] = useState(false);
     const [error, setError] = useState('');
     const [saved, setSaved] = useState(false);
     const [busy, setBusy] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
-    const status = change?.status ?? null;
+    const status = change?.status;
+    const resolving = status === 'resolvida';
 
     async function save() {
-        if (!change || busy) return;
-        if (change.status === 'resolvida' && !summary.trim()) {
+        if (busy || (!change && !note.trim())) return;
+        if (resolving && !note.trim()) {
             setSummaryError(true);
             return;
         }
         setBusy(true);
         setError('');
         try {
-            await campusStore.updateOccurrenceStatus({ id: occurrence.id, ...change, summary });
+            await campusStore.updateOccurrenceStatus({
+                id: occurrence.id,
+                previousStatus: change?.previousStatus ?? occurrence.status,
+                status,
+                ...(resolving ? { summary: note } : { note }),
+            });
             setChange(null);
-            setSummary('');
+            setNote('');
             setSaved(true);
         } catch (reason) {
             setError(reason instanceof Error ? reason.message : 'Não foi possível guardar a atualização.');
@@ -65,23 +71,33 @@ function StatusForm({ occurrence }: { occurrence: Occurrence }) {
 
     return (
         <Panel style={menuOpen ? { zIndex: 1 } : undefined}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>Atualizar estado</Text>
-            <Select label="Novo estado" placeholder="Selecionar estado" value={status} disabled={busy}
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Atualizar ocorrência</Text>
+            <Select label="Novo estado" value={status ?? 'keep'} disabled={busy}
                 open={menuOpen} onOpenChange={setMenuOpen}
-                options={statusOptions.filter(({ value }) => value !== occurrence.status)} onChange={(value) => {
-                    setChange({ status: value, previousStatus: occurrence.status });
+                options={[
+                    { value: 'keep', label: 'Manter estado atual' },
+                    ...statusOptions.filter(({ value }) => value !== occurrence.status),
+                ]}
+                onChange={(value) => {
+                    setChange(value === 'keep' ? null : { status: value, previousStatus: occurrence.status });
                     setSaved(false);
                     setError('');
                     setSummaryError(false);
                 }} />
-            {status === 'resolvida' ? (
-                <TextField label="Resumo técnico" variant="textarea" placeholder="Descreva a intervenção realizada"
-                    value={summary} disabled={busy} onChangeText={(text) => { setSummary(text); setSummaryError(false); }}
-                    error={summaryError ? 'Preencha o resumo técnico da intervenção.' : undefined} />
-            ) : null}
-            <Button title={busy ? 'A guardar…' : 'Guardar atualização'} onPress={save} disabled={!status || busy} />
+            <TextField
+                label={resolving ? 'Resumo técnico' : 'Nota do serviço (opcional)'}
+                variant="textarea"
+                placeholder={resolving ? 'Descreva a intervenção realizada' : 'Escreva uma atualização para o autor'}
+                value={note}
+                disabled={busy}
+                onChangeText={(text) => { setNote(text); setSummaryError(false); setSaved(false); }}
+                maxLength={2000}
+                error={summaryError ? 'Preencha o resumo técnico da intervenção.' : undefined}
+            />
+            <Button title={busy ? 'A guardar…' : 'Guardar atualização'} onPress={save}
+                disabled={busy || (!status && !note.trim())} />
             {error ? <Feedback error>{error}</Feedback> : null}
-            {saved ? <Feedback>Estado atualizado.</Feedback> : null}
+            {saved ? <Feedback>Atualização guardada.</Feedback> : null}
         </Panel>
     );
 }

@@ -26,6 +26,7 @@ type Props = {
 
 const BUTTON_SIZE = 36;
 const LOGO_HEIGHT = 42;
+const DIVIDER_WIDTH = 1;
 
 export function AppHeader({ variant = 'logo', title = '', onBack, onLogout, safeArea = true, style }: Props) {
     const insets = useSafeAreaInsets();
@@ -98,9 +99,9 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 20,
-        paddingBottom: spacing.l,
+        paddingBottom: spacing.l - DIVIDER_WIDTH,
         backgroundColor: colors.surface.page,
-        borderBottomWidth: 1,
+        borderBottomWidth: DIVIDER_WIDTH,
         borderBottomColor: colors.border.default,
     },
     centered: {

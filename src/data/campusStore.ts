@@ -1,23 +1,25 @@
 import { demoAccounts, occurrenceId, seedOccurrences, type Account } from './demo';
 import {
     responsibleServices, technicalStatuses,
-    type NewOccurrence, type Occurrence, type OccurrenceStatus, type StatusChangeEvent, type TechnicalStatus,
+    type NewOccurrence, type Occurrence, type OccurrenceEvent, type OccurrenceUpdate, type StatusChangeEvent,
 } from './occurrences';
 
 type Storage = {
     getItem: (key: string) => Promise<string | null>;
     setItem: (key: string, value: string) => Promise<void>;
     removeItem: (key: string) => Promise<void>;
+    commitUpdate?: (key: string, value: string, event: OccurrenceEvent) => Promise<void>;
 };
 
 type SavedOccurrences = { nextId: number; occurrences: readonly Occurrence[] };
-type Snapshot = {
+export type Snapshot = {
     ready: boolean;
     user: Account | null;
     occurrences: readonly Occurrence[];
+    pushEnabled?: boolean;
 };
 
-const sessionKey = '@campus-fix/session-v1';
+export const sessionKey = '@campus-fix/session-v1';
 export const occurrencesKey = '@campus-fix/occurrences-v1';
 type StatusListener = (event: StatusChangeEvent) => void | Promise<void>;
 
@@ -46,9 +48,10 @@ export function createCampusStore(
         return result;
     }
 
-    async function persist(next: SavedOccurrences) {
+    async function persist(next: SavedOccurrences, event?: OccurrenceEvent) {
         const serialized = JSON.stringify(next);
-        await storage.setItem(occurrencesKey, serialized);
+        if (event && storage.commitUpdate) await storage.commitUpdate(occurrencesKey, serialized, event);
+        else await storage.setItem(occurrencesKey, serialized);
         savedData = serialized;
         data = next;
     }
@@ -132,12 +135,7 @@ export function createCampusStore(
             publish(user);
             return occurrence;
         }),
-        updateOccurrenceStatus: (change: {
-            id: string;
-            previousStatus: OccurrenceStatus;
-            status: TechnicalStatus;
-            summary?: string;
-        }) => enqueue(async () => {
+        updateOccurrenceStatus: (change: OccurrenceUpdate) => enqueue(async () => {
             const { user } = snapshot;
             if (user?.role !== 'technician') throw new Error('Não tem permissão para atualizar esta ocorrência.');
             if (await readOccurrences()) publish(user);
@@ -149,10 +147,14 @@ export function createCampusStore(
             if (current.status !== previousStatus) {
                 throw new Error('O estado foi atualizado. Selecione novamente o próximo estado.');
             }
-            if (!technicalStatuses.includes(status) || status === current.status) {
+            if (status !== undefined && (!technicalStatuses.includes(status) || status === current.status)) {
                 throw new Error('Selecione um novo estado válido.');
             }
+            const note = change.note?.trim() ?? '';
             const summary = change.summary?.trim();
+            if (status === undefined && !note) {
+                throw new Error('Selecione um novo estado ou escreva uma nota.');
+            }
             if (status === 'resolvida' && !summary) {
                 throw new Error('Preencha o resumo técnico da intervenção.');
             }
@@ -162,28 +164,35 @@ export function createCampusStore(
             const resolution = status === 'resolvida' && summary
                 ? { summary, completedAt: changedAt, completedBy: changedBy }
                 : undefined;
-            const event: StatusChangeEvent = {
+            const eventDetails = {
                 id: `${current.id}:${current.history.length + 1}`,
-                type: 'occurrence.status-changed',
                 occurrenceId: current.id,
                 reporterId: current.reporterId,
                 previousStatus,
-                status,
                 changedAt,
                 changedBy,
-                resolution,
             };
-            const updated = { ...current, status, resolution, history: [...current.history, event] };
+            const event: OccurrenceEvent = status === undefined
+                ? { ...eventDetails, type: 'occurrence.note-added', status: current.status, note }
+                : { ...eventDetails, type: 'occurrence.status-changed', status, note: note || undefined, resolution };
+            const updated = {
+                ...current,
+                status: event.status,
+                resolution: status === undefined ? current.resolution : resolution,
+                history: [...current.history, event],
+            };
             await persist({
                 ...data,
                 occurrences: data.occurrences.map((entry) => entry.id === current.id ? updated : entry),
-            });
+            }, event);
             publish(user);
-            statusListeners.forEach((listener) => {
-                Promise.resolve().then(() => listener(event)).catch((error: unknown) => {
-                    console.error('Falha ao processar a atualização da ocorrência.', error);
+            if (event.type === 'occurrence.status-changed') {
+                statusListeners.forEach((listener) => {
+                    Promise.resolve().then(() => listener(event)).catch((error: unknown) => {
+                        console.error('Falha ao processar a atualização da ocorrência.', error);
+                    });
                 });
-            });
+            }
             return updated;
         }),
     };
