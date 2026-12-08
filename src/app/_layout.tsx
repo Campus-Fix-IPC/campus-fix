@@ -5,7 +5,7 @@ import { useFonts, Roboto_400Regular, Roboto_500Medium, Roboto_600SemiBold, Robo
 import { RobotoCondensed_700Bold } from '@expo-google-fonts/roboto-condensed';
 
 import { Button } from '@/components';
-import { campusStore, observeLocalChanges, useCampus } from '@/data/useCampus';
+import { campusStore, observeCampusChanges, useCampus } from '@/data/useCampus';
 import { colors, spacing, typography } from '@/theme';
 
 export default function RootLayout() {
@@ -21,7 +21,7 @@ export default function RootLayout() {
 
     useEffect(() => {
         loadSession();
-        return observeLocalChanges();
+        return observeCampusChanges();
     }, []);
 
     if (!ready || (!loaded && !fontError)) {
@@ -29,7 +29,7 @@ export default function RootLayout() {
             <View style={styles.loading}>
                 {storageError ? (
                     <>
-                        <Text style={styles.message}>Não foi possível carregar os dados locais.</Text>
+                        <Text style={styles.message}>Não foi possível carregar os dados.</Text>
                         <Button title="Tentar novamente" onPress={() => {
                             setStorageError(false);
                             loadSession();
