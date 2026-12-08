@@ -28,7 +28,7 @@ export function TabItem({ destination, active = false, onPress, style }: Props) 
         <Pressable
             accessibilityRole="tab"
             accessibilityLabel={label}
-            accessibilityState={{ selected: active }}
+            aria-selected={active}
             onPress={onPress}
             onHoverIn={() => setHovered(true)}
             onHoverOut={() => setHovered(false)}
