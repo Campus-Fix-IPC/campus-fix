@@ -6,6 +6,7 @@ import { useCampus } from '@/data/useCampus';
 
 import { OccurrenceDetails, OccurrenceHistory } from './OccurrenceDetails';
 import { OccurrenceList } from './OccurrenceList';
+import { OccurrenceNotifications } from './OccurrenceNotifications';
 import { Panel, Screen, styles } from './Screen';
 
 function useMyOccurrences() {
@@ -23,6 +24,7 @@ export function MyOccurrences() {
 
     return (
         <Screen header={<AppHeader variant="back-title" title="Minhas ocorrências" onBack={goBack} />}>
+            <OccurrenceNotifications />
             <OccurrenceList occurrences={[...occurrences].sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
                 empty="Ainda não submeteu ocorrências."
                 onOpen={(id) => router.push({ pathname: '/minhas-ocorrencias/[id]', params: { id } })} />

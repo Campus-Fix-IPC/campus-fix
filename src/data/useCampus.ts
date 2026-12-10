@@ -1,25 +1,45 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { createCampusStore, occurrencesKey } from './campusStore';
+import { createRemoteCampusStore } from './remoteCampusStore';
 
-export const campusStore = createCampusStore(AsyncStorage, (operation) => {
+const localCampusStore = createCampusStore(AsyncStorage, (operation) => {
     if (Platform.OS === 'web' && globalThis.navigator?.locks) {
         return navigator.locks.request(occurrencesKey, operation);
     }
     return operation();
 });
 
-export function observeLocalChanges() {
+const remoteUrl = process.env.EXPO_PUBLIC_CAMPUS_API_URL?.trim().replace(/\/+$/, '');
+export const remoteCampusStore = remoteUrl ? createRemoteCampusStore(remoteUrl) : undefined;
+export const campusStore = remoteCampusStore ?? localCampusStore;
+
+export function observeCampusChanges() {
+    function refresh() {
+        void campusStore.refreshOccurrences().catch(() => {
+            // Uma falha temporária mantém o último estado disponível no ecrã.
+        });
+    }
+
+    if (remoteCampusStore) {
+        const timer = setInterval(() => {
+            if (AppState.currentState === 'active') refresh();
+        }, 5000);
+        const subscription = AppState.addEventListener('change', (state) => {
+            if (state === 'active') refresh();
+        });
+        return () => {
+            clearInterval(timer);
+            subscription.remove();
+        };
+    }
+
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
 
     function onStorage(event: StorageEvent) {
-        if (event.key === occurrencesKey) {
-            void campusStore.refreshOccurrences().catch((error: unknown) => {
-                console.error('Não foi possível sincronizar as ocorrências locais.', error);
-            });
-        }
+        if (event.key === occurrencesKey) refresh();
     }
 
     window.addEventListener('storage', onStorage);

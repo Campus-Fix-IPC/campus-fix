@@ -1,6 +1,11 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-export async function persistReportPhotos(uris: readonly string[]) {
+export async function persistReportPhotos(uris: readonly string[], remote = false) {
+    if (remote) {
+        const photos = await Promise.all(uris.map(async (uri) => `data:image/jpeg;base64,${await new File(uri).base64()}`));
+        return { uris: photos, discard: () => {} };
+    }
+
     const savedFiles: File[] = [];
 
     function discard() {

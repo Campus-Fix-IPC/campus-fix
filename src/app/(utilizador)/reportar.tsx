@@ -6,7 +6,7 @@ import { AppHeader, ArrowButton, Button, ConfirmModal, ResultSymbol, SummaryCard
 import { resolveLocation, type LocationSelection } from '@/data/locations';
 import { categoryLabels, formatLocation, type Category, type Occurrence } from '@/data/occurrences';
 import { persistReportPhotos } from '@/data/reportPhotos';
-import { campusStore, useCampus } from '@/data/useCampus';
+import { campusStore, remoteCampusStore, useCampus } from '@/data/useCampus';
 import { formatDateTime } from '@/screens/OccurrenceList';
 import { Feedback, Screen, styles } from '@/screens/Screen';
 import { ReportDetails } from '@/screens/report/ReportDetails';
@@ -55,12 +55,13 @@ export default function ReportEntryScreen() {
         setError('');
         let persistedPhotos: Awaited<ReturnType<typeof persistReportPhotos>> | undefined;
         try {
-            persistedPhotos = await persistReportPhotos(photos);
+            persistedPhotos = await persistReportPhotos(photos, Boolean(remoteCampusStore));
             const occurrence = await campusStore.createOccurrence({ category, description, location, photoUris: persistedPhotos.uris });
             setCreated(occurrence);
-        } catch {
+        } catch (reason) {
             persistedPhotos?.discard();
-            setError('Não foi possível guardar a ocorrência no dispositivo. Verifique o espaço disponível e tente novamente.');
+            setError(remoteCampusStore && reason instanceof Error ? reason.message
+                : 'Não foi possível guardar a ocorrência no dispositivo. Verifique o espaço disponível e tente novamente.');
         } finally {
             submitting.current = false;
             setSaving(false);

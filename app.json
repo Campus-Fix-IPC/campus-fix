@@ -32,6 +32,8 @@
       "expo-font",
       "expo-router",
       "expo-status-bar",
+      "expo-secure-store",
+      ["expo-notifications", { "defaultChannel": "ocorrencias" }],
       ["expo-camera", {
         "cameraPermission": "Permitir que o Campus Fix use a câmara para ler códigos QR.",
         "recordAudioAndroid": false

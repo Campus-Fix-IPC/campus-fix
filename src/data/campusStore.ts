@@ -8,18 +8,45 @@ type Storage = {
     getItem: (key: string) => Promise<string | null>;
     setItem: (key: string, value: string) => Promise<void>;
     removeItem: (key: string) => Promise<void>;
+    commitUpdate?: (key: string, value: string, event: OccurrenceEvent) => Promise<void>;
 };
 
 type SavedOccurrences = { nextId: number; occurrences: readonly Occurrence[] };
-type Snapshot = {
+export type Snapshot = {
     ready: boolean;
     user: Account | null;
     occurrences: readonly Occurrence[];
+    pushEnabled?: boolean;
 };
 
-const sessionKey = '@campus-fix/session-v1';
+export const sessionKey = '@campus-fix/session-v1';
 export const occurrencesKey = '@campus-fix/occurrences-v1';
 type OccurrenceListener = (event: OccurrenceEvent) => void | Promise<void>;
+
+export function createOccurrenceEvents() {
+    const listeners = new Set<OccurrenceListener>();
+
+    function subscribeToOccurrenceUpdates(listener: OccurrenceListener) {
+        listeners.add(listener);
+        return () => { listeners.delete(listener); };
+    }
+
+    return {
+        publish(event: OccurrenceEvent) {
+            listeners.forEach((listener) => {
+                Promise.resolve().then(() => listener(event)).catch((error: unknown) => {
+                    console.error('Falha ao processar a atualização da ocorrência.', error);
+                });
+            });
+        },
+        subscribeToOccurrenceUpdates,
+        subscribeToStatusChanges(listener: (event: StatusChangeEvent) => void | Promise<void>) {
+            return subscribeToOccurrenceUpdates((event) => {
+                if (event.type === 'occurrence.status-changed') return listener(event);
+            });
+        },
+    };
+}
 
 export function createCampusStore(
     storage: Storage,
@@ -30,7 +57,7 @@ export function createCampusStore(
     let snapshot: Snapshot = { ready: false, user: null, occurrences: [] };
     let pending = Promise.resolve();
     const listeners = new Set<() => void>();
-    const occurrenceListeners = new Set<OccurrenceListener>();
+    const events = createOccurrenceEvents();
 
     function publish(user: Account | null) {
         const occurrences = user?.role === 'technician'
@@ -46,9 +73,10 @@ export function createCampusStore(
         return result;
     }
 
-    async function persist(next: SavedOccurrences) {
+    async function persist(next: SavedOccurrences, event?: OccurrenceEvent) {
         const serialized = JSON.stringify(next);
-        await storage.setItem(occurrencesKey, serialized);
+        if (event && storage.commitUpdate) await storage.commitUpdate(occurrencesKey, serialized, event);
+        else await storage.setItem(occurrencesKey, serialized);
         savedData = serialized;
         data = next;
     }
@@ -65,23 +93,14 @@ export function createCampusStore(
         return true;
     }
 
-    function subscribeToOccurrenceUpdates(listener: OccurrenceListener) {
-        occurrenceListeners.add(listener);
-        return () => { occurrenceListeners.delete(listener); };
-    }
-
     return {
         getSnapshot: () => snapshot,
         subscribe(listener: () => void) {
             listeners.add(listener);
             return () => { listeners.delete(listener); };
         },
-        subscribeToOccurrenceUpdates,
-        subscribeToStatusChanges(listener: (event: StatusChangeEvent) => void | Promise<void>) {
-            return subscribeToOccurrenceUpdates((event) => {
-                if (event.type === 'occurrence.status-changed') return listener(event);
-            });
-        },
+        subscribeToOccurrenceUpdates: events.subscribeToOccurrenceUpdates,
+        subscribeToStatusChanges: events.subscribeToStatusChanges,
         initialize: () => enqueue(async () => {
             if (snapshot.ready) return;
             const userId = await storage.getItem(sessionKey);
@@ -188,13 +207,9 @@ export function createCampusStore(
             await persist({
                 ...data,
                 occurrences: data.occurrences.map((entry) => entry.id === current.id ? updated : entry),
-            });
+            }, event);
             publish(user);
-            occurrenceListeners.forEach((listener) => {
-                Promise.resolve().then(() => listener(event)).catch((error: unknown) => {
-                    console.error('Falha ao processar a atualização da ocorrência.', error);
-                });
-            });
+            events.publish(event);
             return updated;
         }),
     };
