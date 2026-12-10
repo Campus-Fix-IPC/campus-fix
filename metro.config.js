@@ -10,8 +10,8 @@ module.exports = (() => {
     };
     config.resolver = {
         ...resolver,
-        assetExts: resolver.assetExts.filter((ext) => ext !== 'svg'),
-        sourceExts: [...resolver.sourceExts, 'svg'],
+        assetExts: [...new Set([...resolver.assetExts.filter((ext) => ext !== 'svg'), 'wasm'])],
+        sourceExts: [...resolver.sourceExts.filter((ext) => ext !== 'wasm'), 'svg'],
     };
 
     return config;

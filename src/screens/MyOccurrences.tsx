@@ -8,15 +8,13 @@ import { OccurrenceDetails, OccurrenceHistory } from './OccurrenceDetails';
 import { OccurrenceList } from './OccurrenceList';
 import { Panel, Screen, styles } from './Screen';
 
-function useVisibleOccurrences(own: boolean) {
+function useMyOccurrences() {
     const { user, occurrences } = useCampus();
-    return own ? occurrences.filter(({ reporterId }) => reporterId === user?.id) : occurrences;
+    return occurrences.filter(({ reporterId }) => reporterId === user?.id);
 }
 
-export function CommonOccurrences({ own = false }: { own?: boolean }) {
-    const occurrences = useVisibleOccurrences(own);
-    const title = own ? 'Minhas ocorrências' : 'Consultar ocorrências';
-    const pathname = own ? '/minhas-ocorrencias/[id]' : '/ocorrencias/[id]';
+export function MyOccurrences() {
+    const occurrences = useMyOccurrences();
 
     function goBack() {
         if (router.canGoBack()) router.back();
@@ -24,22 +22,21 @@ export function CommonOccurrences({ own = false }: { own?: boolean }) {
     }
 
     return (
-        <Screen header={<AppHeader variant="back-title" title={title} onBack={goBack} />}>
+        <Screen header={<AppHeader variant="back-title" title="Minhas ocorrências" onBack={goBack} />}>
             <OccurrenceList occurrences={[...occurrences].sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
-                empty={own ? 'Ainda não submeteu ocorrências.' : 'Ainda não há ocorrências.'}
-                onOpen={(id) => router.push({ pathname, params: { id } })} />
+                empty="Ainda não submeteu ocorrências."
+                onOpen={(id) => router.push({ pathname: '/minhas-ocorrencias/[id]', params: { id } })} />
         </Screen>
     );
 }
 
-export function CommonOccurrence({ own = false }: { own?: boolean }) {
+export function MyOccurrence() {
     const { id } = useLocalSearchParams<{ id: string }>();
-    const occurrence = useVisibleOccurrences(own).find((entry) => entry.id === id);
-    const listRoute = own ? '/minhas-ocorrencias' : '/ocorrencias';
+    const occurrence = useMyOccurrences().find((entry) => entry.id === id);
 
     function goBack() {
         if (router.canGoBack()) router.back();
-        else router.replace(listRoute);
+        else router.replace('/minhas-ocorrencias');
     }
 
     return (
@@ -47,7 +44,7 @@ export function CommonOccurrence({ own = false }: { own?: boolean }) {
             {occurrence ? (
                 <>
                     <OccurrenceDetails occurrence={occurrence} />
-                    {own ? <OccurrenceHistory occurrence={occurrence} /> : null}
+                    <OccurrenceHistory occurrence={occurrence} />
                 </>
             ) : <Panel><Text style={styles.muted}>Ocorrência indisponível.</Text></Panel>}
         </Screen>

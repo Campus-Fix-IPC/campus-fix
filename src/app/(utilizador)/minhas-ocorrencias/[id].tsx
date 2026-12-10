@@ -1,5 +1,5 @@
-import { CommonOccurrence } from '@/screens/CommonOccurrences';
+import { MyOccurrence } from '@/screens/MyOccurrences';
 
 export default function MyOccurrenceScreen() {
-    return <CommonOccurrence own />;
+    return <MyOccurrence />;
 }

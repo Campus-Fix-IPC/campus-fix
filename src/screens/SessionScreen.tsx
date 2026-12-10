@@ -6,7 +6,10 @@ import { campusStore } from '@/data/useCampus';
 
 import { Feedback, Screen } from './Screen';
 
-export function SessionScreen({ children }: { children: ReactNode }) {
+export function SessionScreen({ children, footer }: {
+    children: ReactNode;
+    footer?: ReactNode;
+}) {
     const [logoutError, setLogoutError] = useState(false);
 
     function signOut() {
@@ -15,7 +18,7 @@ export function SessionScreen({ children }: { children: ReactNode }) {
     }
 
     return (
-        <Screen header={<AppHeader variant="logo-logout" onLogout={signOut} />}>
+        <Screen header={<AppHeader variant="logo-logout" onLogout={signOut} />} footer={footer}>
             {logoutError ? <Feedback error>Não foi possível terminar sessão. Tente novamente.</Feedback> : null}
             {children}
             <TextLink title="Catálogo de componentes" onPress={() => router.push('/design-system')} />

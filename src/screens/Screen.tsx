@@ -1,22 +1,28 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { colors, radius, spacing, typography } from '@/theme';
 
-export function Screen({ header, children, contentStyle }: {
+export function Screen({ header, footer, children, contentStyle }: {
     header?: ReactNode;
+    footer?: ReactNode;
     children: ReactNode;
     contentStyle?: ViewStyle;
 }) {
+    const edges: Edge[] = ['left', 'right'];
+    if (!header) edges.push('top');
+    if (!footer) edges.push('bottom');
+
     return (
-        <SafeAreaView style={styles.screen} edges={header ? ['bottom', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}>
+        <SafeAreaView style={styles.screen} edges={edges}>
             {header}
             <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>
                     {children}
                 </ScrollView>
             </KeyboardAvoidingView>
+            {footer}
         </SafeAreaView>
     );
 }
