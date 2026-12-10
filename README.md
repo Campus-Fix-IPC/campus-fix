@@ -115,11 +115,37 @@ O AsyncStorage guarda a sessão e as ocorrências na instalação local ou no pe
 
 - **Módulo 1**: o formulário chama `campusStore.createOccurrence({ category, description, location, photoUris })` de `@/data/useCampus`. O armazenamento atribui o ID, o autor, a data e o estado inicial `submetida`. A categoria determina a fila que recebe a ocorrência. As fotografias são comprimidas em JPEG. No app nativo ficam no diretório de documentos da instalação. Na web fazem parte dos dados locais do navegador.
 - **Módulos 2 e 3**: `useCampus()` fornece a sessão e as ocorrências disponíveis. A lista geral usa `occurrences` e a lista pessoal filtra por `reporterId === user.id`. `occurrence.history` contém as mudanças de estado, as notas dos serviços e os resumos técnicos.
-- **RF10**: `campusStore.subscribeToOccurrenceUpdates(listener)` anuncia notas e mudanças de estado após a gravação local. Para ouvir apenas mudanças de estado, use `campusStore.subscribeToStatusChanges(listener)`. Os eventos são guardados no histórico. O envio de push entre dispositivos depende da integração com um serviço de notificações.
+- **RF10**: `campusStore.subscribeToOccurrenceUpdates(listener)` anuncia a atualização após a gravação. Para ouvir apenas mudanças de estado, use `campusStore.subscribeToStatusChanges(listener)`. No modo partilhado, o servidor guarda cada mudança de estado ou nota na fila de push para os dispositivos registados pelo autor.
+
+### Notificações push (RF10)
+
+A demonstração com cache local é o modo predefinido do GitHub Pages e do APK de CI. Para partilhar ocorrências entre dispositivos e enviar notificações nativas, a equipa pode executar a API opcional com `npm run server`. Uma única instância Node guarda as ocorrências, as sessões e a fila de envio num ficheiro JSON. O caminho predefinido é `.expo/campus-state.json` e pode ser alterado em `CAMPUS_FIX_STATE_FILE`. Numa instalação partilhada, use um volume persistente para o ficheiro.
+
+| Configuração | Onde definir | Finalidade |
+|---|---|---|
+| `EXPO_PUBLIC_CAMPUS_API_URL` | Ambiente do build ou Metro | Endereço da API. Para dispositivos físicos, use um endereço HTTPS acessível pelos dispositivos. |
+| `CAMPUS_FIX_EAS_PROJECT_ID` | Ambiente do build nativo | ID do projeto Expo. |
+| `CAMPUS_FIX_GOOGLE_SERVICES_FILE` | Ambiente do build Android | Caminho para o `google-services.json` da app Android `pt.campusfix.demo`. Configure também as credenciais FCM v1 no projeto Expo. |
+| `CAMPUS_FIX_ACCOUNT_PASSWORDS` | Servidor | Objeto JSON com uma palavra-passe própria por ID de conta de `src/data/demo.ts`. Antes de permitir acesso pela rede, defina as quatro palavras-passe e proteja a API com HTTPS. |
+| `EXPO_PUSH_ACCESS_TOKEN` | Servidor | Necessário se a segurança adicional estiver ativa no Expo Push Service. |
+
+A API escuta por predefinição em `127.0.0.1:3000`. Use `CAMPUS_FIX_HOST` e `CAMPUS_FIX_PORT` para alterar o endereço de escuta. As credenciais FCM/APNs e o token de envio pertencem ao ambiente que os utiliza e devem ficar fora do Git. O projeto Expo e as credenciais Android/iOS seguem os passos da [documentação de push do Expo](https://docs.expo.dev/push-notifications/push-notifications-setup/).
+
+Na build nativa configurada, entre como utilizador comum, abra **Minhas ocorrências**, toque em **Ativar notificações** e autorize no dispositivo. Uma mudança guardada pelo técnico cria uma notificação para o autor. Ao tocar nela, o app abre a ocorrência. A API entrega as mudanças no ecrã da própria conta em uso, e outras sessões ligadas consultam as atualizações a cada cinco segundos enquanto o app estiver aberto.
+
+`npm run test:server` valida a fila e os recibos com respostas simuladas do Expo. A confirmação de entrega num dispositivo físico depende de uma build com as credenciais da equipa.
+
+### Tempo de reporte (RNF04)
+
+O teste web **reporta, pesquisa, acompanha e resolve a mesma ocorrência** cronometra desde o início do reporte manual até à confirmação. Ele percorre a seleção da localização, a categoria, a descrição, o anexo de uma fotografia e a revisão. O teste falha se o tempo for igual ou superior a 60 segundos. A medição usa interações automatizadas no Chromium.
 
 ## CI/CD
 
-Em PRs para `main`, o workflow **Campus Fix CI/CD** instala as dependências do lockfile, executa lint e TypeScript, exporta a web e roda no Chromium os testes de reporte, QR e triagem. Um push para `main` com os checks aprovados publica a exportação web e gera, em paralelo, um APK de demonstração Android no separador **Actions → Artifacts** da execução.
+Em PRs para `main`, o workflow **Campus Fix CI/CD** executa lint, TypeScript, testes do servidor e testes web no Chromium. Depois das verificações, o APK para teste fica em **Actions → Artifacts** com o nome `campus-fix-android-pr-<PR>-vX.Y.Z.apk`.
+
+Quando o código entra na `main` do repositório oficial, o workflow publica a web no GitHub Pages e compila o APK do commit final. Quando o APK passa na verificação de assinatura, versão e conteúdo, ele é anexado à release **Campus Fix vX.Y.Z** como `campus-fix-android-vX.Y.Z.apk`. [Última release Android](https://github.com/Campus-Fix-IPC/campus-fix/releases/latest)
+
+A numeração parte de `expo.version` em `app.json`. O CI acrescenta ao patch o número da execução menos um e usa o número da execução como `versionCode` no Android. Por exemplo, com a base `1.0.0`, a execução 3 gera a versão `1.0.2`. PRs também geram números de execução, por isso podem existir saltos entre releases públicas.
 
 Para a primeira publicação, selecione **GitHub Actions** em **Settings → Pages → Build and deployment → Source** no repositório que vai hospedar a app. O build web usa `/<nome-do-repositório>` como caminho base. O `404.html` permite ao Expo Router carregar rotas internas abertas diretamente. Para testar a publicação antecipadamente numa fork, defina a variável de Actions `CAMPUS_FIX_PREVIEW_BRANCH` com o nome da branch de integração.
 
@@ -129,6 +155,7 @@ Para repetir as verificações web localmente:
 
 ```bash
 npm ci
+npm run test:server
 npx playwright install chromium
 npm run build:web
 npm run test:e2e

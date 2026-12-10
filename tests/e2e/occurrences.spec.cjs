@@ -26,6 +26,7 @@ test('reporta, pesquisa, acompanha e resolve a mesma ocorrência', async ({ cont
     await expect(button(page, 'Iniciar sessão')).toBeVisible();
     await login(page, 'joao@campusfix.test');
     await expect(page.getByRole('heading', { name: 'Página inicial' })).toBeVisible();
+    const reportStartedAt = performance.now();
     await button(page, 'Reportar ocorrência sem QR code').click();
     await expect(button(page, 'Continuar')).toBeDisabled();
     await choose(page, 'Escola', 'ESTiG');
@@ -45,6 +46,9 @@ test('reporta, pesquisa, acompanha e resolve a mesma ocorrência', async ({ cont
     await expect(page.getByText('Sala 108', { exact: false })).toBeVisible();
     await button(page, 'Confirmar ocorrência').click();
     await expect(page.getByRole('heading', { name: 'Ocorrência submetida' })).toBeVisible();
+    const reportTime = performance.now() - reportStartedAt;
+    console.log(`RNF04 · Reporte manual com fotografia: ${(reportTime / 1000).toFixed(2)} s`);
+    expect(reportTime).toBeLessThan(60_000);
     const confirmation = await page.getByText(/^CF-\d+ · /).textContent();
     const id = confirmation.split(' · ')[0];
     await button(page, 'Acompanhar a minha ocorrência').click();
