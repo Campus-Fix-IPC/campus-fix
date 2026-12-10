@@ -80,7 +80,7 @@ import { Icon } from '@/components/Icon';
 | `/` | `src/app/index.tsx` | Público | Login. Uma sessão válida abre o ecrã inicial do perfil. |
 | `/design-system` | `src/app/design-system.tsx` | Público | Catálogo de componentes reutilizáveis. |
 | `/inicio` | `src/app/(utilizador)/inicio.tsx` | Utilizador comum | Página inicial dos Módulos 1, 2 e 3. |
-| `/reportar` | `src/app/(utilizador)/reportar.tsx` | Utilizador comum | Ponto de entrada para o formulário do Módulo 1. |
+| `/reportar` | `src/app/(utilizador)/reportar.tsx` | Utilizador comum | Localização manual, detalhes, fotografias, revisão e confirmação. Use `?modo=qr` para começar pelo leitor de QR. |
 | `/ocorrencias` | `src/app/(utilizador)/ocorrencias/index.tsx` | Utilizador comum | Pesquisa, filtros e ordenação da lista geral de ocorrências. |
 | `/ocorrencias/[id]` | `src/app/(utilizador)/ocorrencias/[id].tsx` | Utilizador comum | Detalhe de uma ocorrência da lista geral. |
 | `/minhas-ocorrencias` | `src/app/(utilizador)/minhas-ocorrencias/index.tsx` | Utilizador comum | Lista de ocorrências submetidas pela conta atual. |
@@ -92,7 +92,7 @@ import { Icon } from '@/components/Icon';
 
 **Atualização obrigatória:** ao adicionar, renomear ou remover um ecrã, atualize esta tabela no mesmo commit. Registe a rota, o ficheiro, o perfil autorizado e a finalidade. Confira também os links de navegação e a proteção de acesso. O comando `npx expo start` regenera os tipos de rotas.
 
-## Demonstração dos Módulos 2, 3 e 4
+## Demonstração dos quatro módulos
 
 As quatro contas de demonstração usam inicialmente a palavra-passe `CampusFix2026`. Para atribuir uma palavra-passe diferente, altere o campo `password` da conta pretendida em [`src/data/demo.ts`](src/data/demo.ts). A alteração aplica-se ao próximo login dessa conta. Termine a sessão para testar a nova palavra-passe.
 
@@ -103,19 +103,36 @@ As quatro contas de demonstração usam inicialmente a palavra-passe `CampusFix2
 | `manutencao@campusfix.test` | Técnico | Limpeza, Infraestruturas, Iluminação e Climatização |
 | `tecnologia@campusfix.test` | Técnico | Informática e Multimédia |
 
-1. Entre como técnico de Manutenção e abra a ocorrência `CF-001` na fila. Pode combinar os filtros de estado, categoria e antiguidade.
-2. Selecione **Resolvida**, preencha o resumo técnico e guarde. O histórico apresenta a hora de conclusão e o nome do técnico.
-3. Use **Manter estado atual** se quiser gravar uma nota para o autor sem mudar o estado. Também pode escrever uma nota ao selecionar um novo estado que não seja **Resolvida**.
-4. Termine sessão e entre como João. Abra **Acompanhar ocorrência**, pesquise `CF-001` e confira o estado no resultado e nos detalhes. A lista permite combinar categoria, escola, piso e sala e ordenar por data ou estado.
-5. Abra `CF-001` em **Minhas ocorrências** para ver as mudanças, as notas e o resumo técnico no histórico. Feche e volte a abrir a app para confirmar a persistência.
+1. Entre como João e use **Reportar ocorrência sem QR code** na página inicial. Selecione escola, piso e sala, escolha **Iluminação**, descreva o problema e anexe fotografias se quiser. Reveja os dados, confirme e anote o identificador gerado.
+2. Entre como técnico de Manutenção e procure o identificador na fila. Pode combinar os filtros de estado, categoria e antiguidade. Use **Manter estado atual** para deixar uma nota, ou selecione **Resolvida** e guarde um resumo técnico. O fecho regista a hora e o responsável.
+3. Volte à conta do João. Em **Acompanhar ocorrência**, procure pelo identificador para verificar o estado e os anexos. Em **Minhas ocorrências**, abra o histórico para ver as mudanças, as notas e o resumo técnico.
+
+A localização por QR usa o mesmo catálogo de demonstração da seleção manual. Para testar, gere um QR com o conteúdo `campusfix://localizacao/estig/1/106` e leia-o no próprio app. O código preenche ESTiG, Piso 1 e Sala 106, que podem ser revistos antes de continuar. Na web, a câmara requer HTTPS ou localhost. A seleção manual continua disponível se a câmara estiver indisponível.
 
 O AsyncStorage guarda a sessão e as ocorrências na instalação local ou no perfil do navegador. Terminar sessão só remove a sessão. A sincronização acontece entre ecrãs, contas e separadores abertos na mesma origem web. Ao recarregar um separador, a app restaura a última sessão guardada nesse navegador. Cada dispositivo ou perfil de navegador tem os seus próprios dados de demonstração.
 
 ### Integração com os outros módulos
 
-- **Módulo 1**: a rota `/reportar` é o ponto de entrada para o formulário. O formulário chama `campusStore.createOccurrence({ category, description, location, photoUris })` de `@/data/useCampus`. O armazenamento atribui o ID, o autor, a data e o estado inicial `submetida`. A categoria determina a fila que recebe a ocorrência.
+- **Módulo 1**: o formulário chama `campusStore.createOccurrence({ category, description, location, photoUris })` de `@/data/useCampus`. O armazenamento atribui o ID, o autor, a data e o estado inicial `submetida`. A categoria determina a fila que recebe a ocorrência. As fotografias são comprimidas em JPEG. No app nativo ficam no diretório de documentos da instalação. Na web fazem parte dos dados locais do navegador.
 - **Módulos 2 e 3**: `useCampus()` fornece a sessão e as ocorrências disponíveis. A lista geral usa `occurrences` e a lista pessoal filtra por `reporterId === user.id`. `occurrence.history` contém as mudanças de estado, as notas dos serviços e os resumos técnicos.
 - **RF10**: `campusStore.subscribeToOccurrenceUpdates(listener)` anuncia notas e mudanças de estado após a gravação local. Para ouvir apenas mudanças de estado, use `campusStore.subscribeToStatusChanges(listener)`. Os eventos são guardados no histórico. O envio de push entre dispositivos depende da integração com um serviço de notificações.
+
+## CI/CD
+
+Em PRs para `main`, o workflow **Campus Fix CI/CD** instala as dependências do lockfile, executa lint e TypeScript, exporta a web e roda no Chromium os testes de reporte, QR e triagem. Um push para `main` com os checks aprovados publica a exportação web e gera, em paralelo, um APK de demonstração Android no separador **Actions → Artifacts** da execução.
+
+Para a primeira publicação, selecione **GitHub Actions** em **Settings → Pages → Build and deployment → Source** no repositório que vai hospedar a app. O build web usa `/<nome-do-repositório>` como caminho base. O `404.html` permite ao Expo Router carregar rotas internas abertas diretamente. Para testar a publicação antecipadamente numa fork, defina a variável de Actions `CAMPUS_FIX_PREVIEW_BRANCH` com o nome da branch de integração.
+
+O APK é criado com Expo Prebuild e Gradle e inclui o JavaScript para executar sem Metro. Usa a assinatura de demonstração do template Expo. Uma distribuição oficial exigirá a assinatura do projeto.
+
+Para repetir as verificações web localmente:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run build:web
+npm run test:e2e
+```
 
 ## Design system
 

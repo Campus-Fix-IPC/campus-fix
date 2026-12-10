@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "pt.campusfix.demo",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -19,7 +20,8 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single"
     },
     "scheme": "campusfix",
     "experiments": {
@@ -28,7 +30,16 @@
     "plugins": [
       "expo-font",
       "expo-router",
-      "expo-status-bar"
+      "expo-status-bar",
+      ["expo-camera", {
+        "cameraPermission": "Permitir que o Campus Fix use a câmara para ler códigos QR.",
+        "recordAudioAndroid": false
+      }],
+      ["expo-image-picker", {
+        "photosPermission": "Permitir que o Campus Fix anexe fotografias à ocorrência.",
+        "cameraPermission": "Permitir que o Campus Fix fotografe a ocorrência.",
+        "microphonePermission": false
+      }]
     ]
   }
 }

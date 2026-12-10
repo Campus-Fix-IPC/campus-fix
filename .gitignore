@@ -38,6 +38,10 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# Playwright
+playwright-report/
+test-results/
+
 # generated native folders
 /ios
 /android

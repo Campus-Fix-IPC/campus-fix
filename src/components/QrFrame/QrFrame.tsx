@@ -29,8 +29,8 @@ export function QrFrame({ size = BASE_SIZE, children, accessibilityLabel = 'Áre
             style={[styles.container, { width: size, height: size }, style]}
         >
             {children != null && <View style={StyleSheet.absoluteFill}>{children}</View>}
-            <View style={[styles.marker, { width: markerSize, height: markerSize }]}>
-                <QrFrameIcon width={iconSize} height={iconSize} color={colors.text.secondary} />
+            <View pointerEvents="none" style={[styles.marker, { width: markerSize, height: markerSize }, children != null && styles.liveMarker]}>
+                {children == null ? <QrFrameIcon width={iconSize} height={iconSize} color={colors.text.secondary} /> : null}
             </View>
         </View>
     );
@@ -55,4 +55,5 @@ const styles = StyleSheet.create({
         borderRadius: radius.md,
         overflow: 'hidden',
     },
+    liveMarker: { backgroundColor: 'transparent', borderColor: colors.surface.page, borderWidth: 2 },
 });
