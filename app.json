@@ -28,6 +28,7 @@
       "typedRoutes": true
     },
     "plugins": [
+      "expo-asset",
       "expo-font",
       "expo-router",
       "expo-status-bar",

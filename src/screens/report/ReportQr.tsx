@@ -7,6 +7,8 @@ import { parseLocationQr, type LocationSelection } from '@/data/locations';
 import { Feedback, styles } from '@/screens/Screen';
 import { spacing } from '@/theme';
 
+import { prepareQrDecoder } from './prepareQrDecoder';
+
 export function ReportQr({ onLocation, onManual }: {
     onLocation: (location: LocationSelection) => void;
     onManual: () => void;
@@ -28,6 +30,7 @@ export function ReportQr({ onLocation, onManual }: {
                 setError('Autorize a câmara nas definições do dispositivo ou indique a localização manualmente.');
                 return;
             }
+            await prepareQrDecoder();
             scanned.current = false;
             setActive(true);
         } catch {

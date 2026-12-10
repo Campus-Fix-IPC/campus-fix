@@ -29,12 +29,20 @@ test('preenche escola, piso e sala ao ler o QR pela câmara', async ({ baseURL }
     const fixture = testInfo.outputPath('location.y4m');
     await writeCameraFixture(fixture);
     const browser = await chromium.launch({
-        channel: process.env.CAMPUS_FIX_TEST_BROWSER,
-        args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${fixture}`],
+        channel: process.env.CAMPUS_FIX_TEST_BROWSER ?? 'chromium',
+        args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+            `--use-file-for-fake-video-capture=${fixture}`],
     });
     try {
         const context = await browser.newContext({ permissions: ['camera'] });
+        await context.addInitScript(() => Object.defineProperty(globalThis, 'BarcodeDetector', {
+            configurable: true, value: undefined, writable: true,
+        }));
         const page = await context.newPage();
+        await page.route(/https?:\/\/[^/]+\/.*\.wasm(?:\?|$)/, (route) => {
+            const origin = new URL(route.request().url()).origin;
+            return origin === new URL(baseURL).origin ? route.continue() : route.abort();
+        });
         await page.goto(`${baseURL}/`);
         await page.getByRole('textbox', { name: 'Email institucional' }).fill('joao@campusfix.test');
         await page.getByLabel('Palavra-passe').fill('CampusFix2026');
