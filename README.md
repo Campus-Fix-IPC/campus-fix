@@ -141,7 +141,11 @@ O teste web **reporta, pesquisa, acompanha e resolve a mesma ocorrência** crono
 
 ## CI/CD
 
-Em PRs para `main`, o workflow **Campus Fix CI/CD** instala as dependências do lockfile, executa lint, TypeScript e testes do servidor, exporta a web e roda no Chromium os testes de reporte, QR e triagem. Um push para `main` com os checks aprovados publica a exportação web e gera, em paralelo, um APK de demonstração Android no separador **Actions → Artifacts** da execução.
+Em PRs para `main`, o workflow **Campus Fix CI/CD** executa lint, TypeScript, testes do servidor e testes web no Chromium. Depois das verificações, o APK para teste fica em **Actions → Artifacts** com o nome `campus-fix-android-pr-<PR>-vX.Y.Z.apk`.
+
+Quando o código entra na `main` do repositório oficial, o workflow publica a web no GitHub Pages e compila o APK do commit final. Quando o APK passa na verificação de assinatura, versão e conteúdo, ele é anexado à release **Campus Fix vX.Y.Z** como `campus-fix-android-vX.Y.Z.apk`. [Última release Android](https://github.com/Campus-Fix-IPC/campus-fix/releases/latest)
+
+A numeração parte de `expo.version` em `app.json`. O CI acrescenta ao patch o número da execução menos um e usa o número da execução como `versionCode` no Android. Por exemplo, com a base `1.0.0`, a execução 3 gera a versão `1.0.2`. PRs também geram números de execução, por isso podem existir saltos entre releases públicas.
 
 Para a primeira publicação, selecione **GitHub Actions** em **Settings → Pages → Build and deployment → Source** no repositório que vai hospedar a app. O build web usa `/<nome-do-repositório>` como caminho base. O `404.html` permite ao Expo Router carregar rotas internas abertas diretamente. Para testar a publicação antecipadamente numa fork, defina a variável de Actions `CAMPUS_FIX_PREVIEW_BRANCH` com o nome da branch de integração.
 

@@ -72,15 +72,42 @@ jobs:
   apk:
     name: Gerar APK de demonstração
     needs: verify
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact: ${{ steps.version.outputs.artifact }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
+      - name: Definir versão e nome do APK
+        id: version
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          base_version=$(node -p "require('./app.json').expo.version")
+          if [[ ! "$base_version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Use uma versão X.Y.Z em app.json."
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + GITHUB_RUN_NUMBER - 1))"
+          artifact="campus-fix-android-v$version"
+          if [[ -n "$PR_NUMBER" ]]; then
+            artifact="campus-fix-android-pr-$PR_NUMBER-v$version"
+          fi
+          {
+            echo "version=$version"
+            echo "artifact=$artifact"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "CAMPUS_FIX_ANDROID_VERSION=$version"
+            echo "CAMPUS_FIX_ANDROID_VERSION_CODE=$GITHUB_RUN_NUMBER"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -95,12 +122,74 @@ jobs:
         working-directory: android
         run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2
       - name: Validar assinatura e conteúdo
+        env:
+          APK_ARTIFACT: ${{ steps.version.outputs.artifact }}
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          build_tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$build_tools/apksigner" verify "$apk"
           unzip -t "$apk" assets/index.android.bundle
+          metadata=$("$build_tools/aapt" dump badging "$apk")
+          if [[ "$metadata" != *"versionCode='$CAMPUS_FIX_ANDROID_VERSION_CODE' versionName='$CAMPUS_FIX_ANDROID_VERSION'"* ]]; then
+            echo "::error::A versão gravada no APK difere da versão calculada."
+            exit 1
+          fi
+          cp "$apk" "$APK_ARTIFACT.apk"
       - uses: actions/upload-artifact@v7
         with:
-          name: campus-fix-apk-${{ github.run_number }}
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: ${{ steps.version.outputs.artifact }}
+          path: ${{ steps.version.outputs.artifact }}.apk
           if-no-files-found: error
+          overwrite: true
+
+  release:
+    name: Publicar release Android
+    needs: apk
+    if: >-
+      github.repository == 'Campus-Fix-IPC/campus-fix' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.apk.outputs.artifact }}
+          path: release
+      - name: Criar release e anexar APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.apk.outputs.version }}
+          APK_ARTIFACT: ${{ needs.apk.outputs.artifact }}
+        run: |
+          apk_file="release/$APK_ARTIFACT.apk"
+          test -s "$apk_file"
+          matching_tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG")
+          if jq -e --arg ref "refs/tags/$TAG" 'any(.[]; .ref == $ref)' <<< "$matching_tags" > /dev/null; then
+            tagged_commit=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+            if [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+              echo "::error::A tag $TAG pertence a outro commit."
+              exit 1
+            fi
+          fi
+
+          if current=$(gh release view "$TAG" --json isDraft,targetCommitish,assets,url 2>/dev/null); then
+            if [[ $(jq -r .isDraft <<< "$current") == true ]]; then
+              if [[ $(jq -r .targetCommitish <<< "$current") != "$GITHUB_SHA" ]]; then
+                echo "::error::Já existe um rascunho de $TAG para outro commit."
+                exit 1
+              fi
+              gh release upload "$TAG" "$apk_file" --clobber
+              gh release edit "$TAG" --draft=false
+            else
+              jq -e --arg apk "$APK_ARTIFACT.apk" 'any(.assets[]; .name == $apk)' <<< "$current" > /dev/null
+            fi
+            jq -r .url <<< "$current"
+          else
+            gh release create "$TAG" "$apk_file" --target "$GITHUB_SHA" \
+              --title "Campus Fix $TAG" --generate-notes \
+              --notes "APK de demonstração para Android. [Execução do build](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)."
+          fi
