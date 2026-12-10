@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View, type ImageStyle } from 'react-native';
 
-import { SummaryCard } from '@/components';
+import { Icon, SummaryCard } from '@/components';
 import { categoryLabels, formatLocation, responsibleServices, statusLabels, type Occurrence } from '@/data/occurrences';
 import { colors, radius, spacing } from '@/theme';
 
@@ -34,23 +34,38 @@ export function OccurrenceDetails({ occurrence }: { occurrence: Occurrence }) {
 export function OccurrenceHistory({ occurrence }: { occurrence: Occurrence }) {
     return (
         <Panel>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>Histórico de estados</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Histórico de atualizações</Text>
             {[...occurrence.history].reverse().map((event) => (
                 <View key={event.id} style={detailStyles.historyEntry}>
-                    <Text style={styles.strong}>{statusLabels[event.status]}</Text>
-                    <Text style={styles.muted}>{formatDateTime(event.changedAt)} · {event.changedBy.name}</Text>
-                    {event.resolution ? <Text style={styles.body}>{event.resolution.summary}</Text> : null}
+                    <Icon name={event.type === 'occurrence.note-added' ? 'my-reports' : 'in-progress'}
+                        size={20} color={colors.brand.primary} />
+                    <View style={detailStyles.historyContent}>
+                        <Text style={styles.strong}>{event.type === 'occurrence.note-added'
+                            ? 'Nota do serviço'
+                            : `${statusLabels[event.previousStatus]} → ${statusLabels[event.status]}`}</Text>
+                        <Text style={styles.muted}>{formatDateTime(event.changedAt)} · {event.changedBy.name}</Text>
+                        {event.note ? <Text style={styles.body}>{event.note}</Text> : null}
+                        {event.type === 'occurrence.status-changed' && event.resolution
+                            ? <Text style={styles.body}>{event.resolution.summary}</Text> : null}
+                    </View>
                 </View>
             ))}
             <View style={detailStyles.historyEntry}>
-                <Text style={styles.strong}>{statusLabels.submetida}</Text>
-                <Text style={styles.muted}>{formatDateTime(occurrence.createdAt)}</Text>
+                <Icon name="done" size={20} color={colors.brand.primary} />
+                <View style={detailStyles.historyContent}>
+                    <Text style={styles.strong}>{statusLabels.submetida}</Text>
+                    <Text style={styles.muted}>{formatDateTime(occurrence.createdAt)}</Text>
+                </View>
             </View>
         </Panel>
     );
 }
 
 const detailStyles = StyleSheet.create({
-    historyEntry: { gap: spacing.xs, paddingVertical: spacing.s, borderTopWidth: 1, borderTopColor: colors.border.default },
+    historyEntry: {
+        flexDirection: 'row', gap: spacing.m, paddingVertical: spacing.s,
+        borderTopWidth: 1, borderTopColor: colors.border.default,
+    },
+    historyContent: { flex: 1, gap: spacing.xs },
     photo: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md } satisfies ImageStyle,
 });

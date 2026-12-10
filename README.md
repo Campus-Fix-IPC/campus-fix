@@ -81,7 +81,7 @@ import { Icon } from '@/components/Icon';
 | `/design-system` | `src/app/design-system.tsx` | Público | Catálogo de componentes reutilizáveis. |
 | `/inicio` | `src/app/(utilizador)/inicio.tsx` | Utilizador comum | Página inicial dos Módulos 1, 2 e 3. |
 | `/reportar` | `src/app/(utilizador)/reportar.tsx` | Utilizador comum | Ponto de entrada para o formulário do Módulo 1. |
-| `/ocorrencias` | `src/app/(utilizador)/ocorrencias/index.tsx` | Utilizador comum | Lista geral de ocorrências. |
+| `/ocorrencias` | `src/app/(utilizador)/ocorrencias/index.tsx` | Utilizador comum | Pesquisa, filtros e ordenação da lista geral de ocorrências. |
 | `/ocorrencias/[id]` | `src/app/(utilizador)/ocorrencias/[id].tsx` | Utilizador comum | Detalhe de uma ocorrência da lista geral. |
 | `/minhas-ocorrencias` | `src/app/(utilizador)/minhas-ocorrencias/index.tsx` | Utilizador comum | Lista de ocorrências submetidas pela conta atual. |
 | `/minhas-ocorrencias/[id]` | `src/app/(utilizador)/minhas-ocorrencias/[id].tsx` | Autor da ocorrência | Detalhes e histórico de uma ocorrência própria. |
@@ -92,7 +92,7 @@ import { Icon } from '@/components/Icon';
 
 **Atualização obrigatória:** ao adicionar, renomear ou remover um ecrã, atualize esta tabela no mesmo commit. Registe a rota, o ficheiro, o perfil autorizado e a finalidade. Confira também os links de navegação e a proteção de acesso. O comando `npx expo start` regenera os tipos de rotas.
 
-## Demonstração do Módulo 4
+## Demonstração dos Módulos 2, 3 e 4
 
 As quatro contas de demonstração usam inicialmente a palavra-passe `CampusFix2026`. Para atribuir uma palavra-passe diferente, altere o campo `password` da conta pretendida em [`src/data/demo.ts`](src/data/demo.ts). A alteração aplica-se ao próximo login dessa conta. Termine a sessão para testar a nova palavra-passe.
 
@@ -105,16 +105,17 @@ As quatro contas de demonstração usam inicialmente a palavra-passe `CampusFix2
 
 1. Entre como técnico de Manutenção e abra a ocorrência `CF-001` na fila. Pode combinar os filtros de estado, categoria e antiguidade.
 2. Selecione **Resolvida**, preencha o resumo técnico e guarde. O histórico apresenta a hora de conclusão e o nome do técnico.
-3. Termine sessão, entre como João e abra `CF-001` em **Consultar ocorrências** ou **Minhas ocorrências**. O estado atualizado aparece nas duas listas e nos detalhes. Em **Minhas ocorrências**, o histórico também apresenta o resumo técnico.
-4. Feche e volte a abrir a app para confirmar que a sessão e a alteração continuam disponíveis.
+3. Use **Manter estado atual** se quiser gravar uma nota para o autor sem mudar o estado. Também pode escrever uma nota ao selecionar um novo estado que não seja **Resolvida**.
+4. Termine sessão e entre como João. Abra **Acompanhar ocorrência**, pesquise `CF-001` e confira o estado no resultado e nos detalhes. A lista permite combinar categoria, escola, piso e sala e ordenar por data ou estado.
+5. Abra `CF-001` em **Minhas ocorrências** para ver as mudanças, as notas e o resumo técnico no histórico. Feche e volte a abrir a app para confirmar a persistência.
 
 O AsyncStorage guarda a sessão e as ocorrências na instalação local ou no perfil do navegador. Terminar sessão só remove a sessão. A sincronização acontece entre ecrãs, contas e separadores abertos na mesma origem web. Ao recarregar um separador, a app restaura a última sessão guardada nesse navegador. Cada dispositivo ou perfil de navegador tem os seus próprios dados de demonstração.
 
 ### Integração com os outros módulos
 
 - **Módulo 1**: a rota `/reportar` é o ponto de entrada para o formulário. O formulário chama `campusStore.createOccurrence({ category, description, location, photoUris })` de `@/data/useCampus`. O armazenamento atribui o ID, o autor, a data e o estado inicial `submetida`. A categoria determina a fila que recebe a ocorrência.
-- **Módulos 2 e 3**: `useCampus()` fornece a sessão e as ocorrências disponíveis. A lista geral usa `occurrences` e a lista pessoal filtra por `reporterId === user.id`. `occurrence.history` contém as alterações e os resumos técnicos. Os ecrãs atuais demonstram a leitura destes dados.
-- **RF10**: `campusStore.subscribeToStatusChanges(listener)` chama o consumidor após gravar a atualização e devolve uma função para remover a subscrição. O evento tem ID, ocorrência, autor original (`reporterId`), estado anterior, estado atual, data/hora e técnico. O mesmo evento fica no histórico. O envio de push fica a cargo da integração RF10.
+- **Módulos 2 e 3**: `useCampus()` fornece a sessão e as ocorrências disponíveis. A lista geral usa `occurrences` e a lista pessoal filtra por `reporterId === user.id`. `occurrence.history` contém as mudanças de estado, as notas dos serviços e os resumos técnicos.
+- **RF10**: `campusStore.subscribeToOccurrenceUpdates(listener)` anuncia notas e mudanças de estado após a gravação local. Para ouvir apenas mudanças de estado, use `campusStore.subscribeToStatusChanges(listener)`. Os eventos são guardados no histórico. O envio de push entre dispositivos depende da integração com um serviço de notificações.
 
 ## Design system
 

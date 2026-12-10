@@ -1,25 +1,54 @@
+import { useState } from 'react';
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ArrowButton } from '@/components';
-import { useCampus } from '@/data/useCampus';
+import UserRound from '@/assets/icons/user-round.svg';
+import { ActionCard, ActionTile, BottomTabBar, ConfirmModal, type TabDestination } from '@/components';
 import { styles } from '@/screens/Screen';
 import { SessionScreen } from '@/screens/SessionScreen';
+import { spacing } from '@/theme';
 
 export default function HomeScreen() {
-    const { user } = useCampus();
+    const [showQrNotice, setShowQrNotice] = useState(false);
+
+    function changeTab(destination: TabDestination) {
+        if (destination === 'home') return;
+        router.push(destination === 'search' ? '/ocorrencias' : '/reportar');
+    }
+
+    function openReport() {
+        setShowQrNotice(false);
+        router.push('/reportar');
+    }
 
     return (
-        <SessionScreen>
-            <View style={styles.group}>
-                <Text accessibilityRole="header" style={styles.heading}>Página inicial</Text>
-                <Text style={styles.muted}>{user?.name}</Text>
+        <SessionScreen
+            footer={<BottomTabBar active="home" onChange={changeTab} />}
+        >
+            <Text accessibilityRole="header" style={styles.heading}>Página inicial</Text>
+            <View style={localStyles.actions}>
+                <View style={localStyles.reportActions}>
+                    <ActionTile variant="report" onPress={openReport} style={localStyles.tile} />
+                    <ActionTile variant="qr-code" onPress={() => setShowQrNotice(true)} style={localStyles.tile} />
+                </View>
+                <ActionCard title="Acompanhar ocorrência" onPress={() => router.push('/ocorrencias')} />
+                <ActionCard title="Minhas ocorrências" icon={UserRound} onPress={() => router.push('/minhas-ocorrencias')} />
             </View>
-            <View style={styles.group}>
-                <ArrowButton title="Reportar ocorrência" onPress={() => router.push('/reportar')} />
-                <ArrowButton title="Consultar ocorrências" variant="secondary" onPress={() => router.push('/ocorrencias')} />
-                <ArrowButton title="Minhas ocorrências" variant="secondary" onPress={() => router.push('/minhas-ocorrencias')} />
-            </View>
+
+            <ConfirmModal
+                visible={showQrNotice}
+                title="Leitura de QR code"
+                message="A leitura de QR codes ainda não está disponível."
+                confirmLabel="Reportar"
+                onCancel={() => setShowQrNotice(false)}
+                onConfirm={openReport}
+            />
         </SessionScreen>
     );
 }
+
+const localStyles = StyleSheet.create({
+    actions: { gap: spacing.l },
+    reportActions: { flexDirection: 'row', gap: spacing.l },
+    tile: { flex: 1, width: 'auto' },
+});
