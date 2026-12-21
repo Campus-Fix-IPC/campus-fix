@@ -1,8 +1,9 @@
-import { createOccurrenceEvents, type Snapshot } from './campusStore';
+import { commonOccurrenceView, createOccurrenceEvents, emptyOccurrenceCounts, type Snapshot } from './campusStore';
+import type { ProfileDetails } from './demo';
 import type { NewOccurrence, Occurrence, OccurrenceUpdate } from './occurrences';
 import { remoteSession } from './remoteSession';
 
-const signedOut: Snapshot = { ready: true, user: null, occurrences: [] };
+const signedOut: Snapshot = { ready: true, user: null, occurrences: [], myOccurrenceCounts: emptyOccurrenceCounts };
 
 class ApiError extends Error {
     constructor(readonly status: number, message: string) {
@@ -18,7 +19,12 @@ export function createRemoteCampusStore(url: string) {
     const events = createOccurrenceEvents();
 
     function publish(next: Snapshot) {
-        snapshot = next;
+        if (next.user?.role === 'common') {
+            const view = commonOccurrenceView(next.occurrences, next.user.id);
+            snapshot = { ...next, ...view, myOccurrenceCounts: next.myOccurrenceCounts ?? view.myOccurrenceCounts };
+        } else {
+            snapshot = { ...next, myOccurrenceCounts: next.myOccurrenceCounts ?? emptyOccurrenceCounts };
+        }
         listeners.forEach((listener) => listener());
     }
 
@@ -112,6 +118,9 @@ export function createRemoteCampusStore(url: string) {
                 }
             }
             await clearSession();
+        }),
+        updateProfile: (input: ProfileDetails) => enqueue(async () => {
+            publish(await request<Snapshot>('/profile', 'POST', input));
         }),
         createOccurrence: (input: NewOccurrence) => enqueue(() => mutate('/occurrences', input)),
         updateOccurrenceStatus: (input: OccurrenceUpdate) => enqueue(async () => {
