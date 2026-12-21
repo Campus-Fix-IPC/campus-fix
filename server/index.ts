@@ -1,8 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-import { createCampusStore, occurrencesKey, sessionKey, type Snapshot } from '../src/data/campusStore';
-import { demoAccounts } from '../src/data/demo';
+import { createCampusStore, occurrencesKey, profilesKey, sessionKey, type Snapshot } from '../src/data/campusStore';
+import { demoAccounts, resolveAccountProfile, type SavedProfiles } from '../src/data/demo';
 import { statusLabels, type NewOccurrence, type OccurrenceUpdate } from '../src/data/occurrences';
 import { createPushDispatcher, pushPayload } from './push';
 import { openState, removeDevices, type Session } from './state';
@@ -54,6 +54,8 @@ function asOccurrence(body: Record<string, unknown>): NewOccurrence {
     const { photoUris } = body;
     if (typeof body.category !== 'string' || typeof body.description !== 'string'
         || typeof location?.building !== 'string' || typeof location.floor !== 'string' || typeof location.room !== 'string'
+        || (location.city !== undefined && typeof location.city !== 'string')
+        || (location.roomDescription !== undefined && typeof location.roomDescription !== 'string')
         || (photoUris !== undefined && (!Array.isArray(photoUris) || photoUris.length > 3
             || photoUris.some((uri) => typeof uri !== 'string' || uri.length > 2_500_000
                 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(uri))))) {
@@ -62,7 +64,8 @@ function asOccurrence(body: Record<string, unknown>): NewOccurrence {
     return {
         category: body.category as NewOccurrence['category'],
         description: body.description,
-        location: { building: location.building, floor: location.floor, room: location.room },
+        location: { city: location.city, building: location.building, floor: location.floor,
+            room: location.room, roomDescription: location.roomDescription },
         photoUris: body.photoUris as NewOccurrence['photoUris'],
     };
 }
@@ -96,8 +99,16 @@ export function createCampusServer({
 
     function storeFor(userId: string) {
         return createCampusStore({
-            getItem: async (key) => key === sessionKey ? userId : state.read().occurrences,
+            getItem: async (key) => {
+                if (key === sessionKey) return userId;
+                if (key === profilesKey) return JSON.stringify(state.read().profiles ?? {});
+                return state.read().occurrences;
+            },
             setItem: async (key, value) => {
+                if (key === profilesKey) {
+                    state.update((draft) => { draft.profiles = JSON.parse(value) as SavedProfiles; });
+                    return;
+                }
                 if (key !== occurrencesKey) throw new Error('Campo de armazenamento inválido.');
                 state.update((draft) => { draft.occurrences = value; });
             },
@@ -122,12 +133,7 @@ export function createCampusServer({
 
     function publicSnapshot(snapshot: Snapshot, session: Session): Snapshot {
         const pushEnabled = state.read().devices.some(({ sessionId }) => sessionId === session.id);
-        const occurrences = snapshot.user?.role === 'common'
-            ? snapshot.occurrences.map((entry) => entry.reporterId === snapshot.user?.id
-                ? entry
-                : { ...entry, history: [], resolution: undefined })
-            : snapshot.occurrences;
-        return { ...snapshot, occurrences, pushEnabled };
+        return { ...snapshot, pushEnabled };
     }
 
     function authenticated(request: IncomingMessage): Session {
@@ -145,7 +151,9 @@ export function createCampusServer({
 
         if (path === '/session' && method === 'POST') {
             const { email, password } = body;
-            const account = typeof email === 'string' && demoAccounts.find(({ profile }) => profile.email === email.trim().toLowerCase());
+            const profiles = state.read().profiles ?? {};
+            const account = typeof email === 'string' && demoAccounts.find(({ profile }) =>
+                resolveAccountProfile(profile, profiles).email === email.trim().toLowerCase());
             const expected = account && (passwords?.[account.profile.id] ?? account.password);
             if (!account || !expected || typeof password !== 'string'
                 || !timingSafeEqual(Buffer.from(digest(expected)), Buffer.from(digest(password)))) {
@@ -176,6 +184,19 @@ export function createCampusServer({
         const store = storeFor(session.userId);
         await store.initialize();
         if (path === '/snapshot' && method === 'GET') return respond(response, 200, publicSnapshot(store.getSnapshot(), session));
+
+        if (path === '/profile' && method === 'POST') {
+            if (store.getSnapshot().user?.role !== 'common') throw new HttpError(403, 'Não tem permissão para alterar este perfil.');
+            const { name, email } = body;
+            if (typeof name !== 'string' || typeof email !== 'string') throw new HttpError(400, 'Os dados do perfil estão inválidos.');
+            try {
+                await store.updateProfile({ name, email });
+            } catch (error) {
+                if (error instanceof Error && !('code' in error)) throw new HttpError(409, error.message);
+                throw error;
+            }
+            return respond(response, 200, publicSnapshot(store.getSnapshot(), session));
+        }
 
         if (path === '/notifications/device') {
             if (store.getSnapshot().user?.role !== 'common') throw new HttpError(403, 'A conta não recebe notificações de ocorrências.');
