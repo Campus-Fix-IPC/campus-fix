@@ -18,11 +18,17 @@ export function useOccurrenceNotifications() {
         };
 
         return observePush({
-            onOpen: ({ occurrenceId, reporterId }) => {
+            onOpen: async ({ occurrenceId, reporterId }) => {
                 if (reporterId !== userId || store.getSnapshot().user?.id !== userId
                     || typeof occurrenceId !== 'string' || !/^CF-\d+$/.test(occurrenceId)) return;
-                refresh();
-                router.navigate({ pathname: '/minhas-ocorrencias/[id]', params: { id: occurrenceId } });
+                await store.refreshOccurrences().catch(() => {});
+                const current = store.getSnapshot();
+                if (current.user?.id !== userId) return;
+                if (current.occurrences.some(({ id, reporterId }) => id === occurrenceId && reporterId === userId)) {
+                    router.navigate({ pathname: '/minhas-ocorrencias/[id]', params: { id: occurrenceId } });
+                } else {
+                    router.navigate('/inicio');
+                }
             },
             onReceive: refresh,
             onTokenChange: (token) => {
