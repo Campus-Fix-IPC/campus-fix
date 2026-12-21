@@ -103,12 +103,22 @@ test('grava a resolução e a fila no mesmo ficheiro e envia apenas aos disposit
     const note = 'Material conferido no armazém.';
     const summary = 'Luminária substituída.';
     await update(maintenance, { previousStatus: 'submetida', note });
+    const ownActive = (await api.request('/snapshot', { token: reporter })).occurrences.find((entry) => entry.id === id);
+    assert.equal(ownActive.history[0].note, note);
+    const otherActive = (await api.request('/snapshot', { token: other })).occurrences.find((entry) => entry.id === id);
+    assert.deepEqual(otherActive.history, []);
     await update(maintenance, { previousStatus: 'submetida', status: 'resolvida', summary });
     await api.close();
     api = await restart();
 
     const response = await api.request('/snapshot', { token: reporter });
-    const saved = response.occurrences.find((entry) => entry.id === id);
+    assert.deepEqual(response.myOccurrenceCounts, { total: 4, completed: 1 });
+    assert.ok(!response.occurrences.some((entry) => entry.id === id));
+    const otherSnapshot = await api.request('/snapshot', { token: other });
+    assert.deepEqual(otherSnapshot.myOccurrenceCounts, { total: 3, completed: 0 });
+    assert.ok(!otherSnapshot.occurrences.some((entry) => entry.id === id));
+    assert.ok(!(await api.request('/snapshot', { token: technology })).occurrences.some((entry) => entry.id === id));
+    const saved = (await api.request('/snapshot', { token: maintenance })).occurrences.find((entry) => entry.id === id);
     assert.equal(response.pushEnabled, true);
     assert.equal(saved.status, 'resolvida');
     assert.equal(saved.history[0].note, note);
@@ -116,9 +126,6 @@ test('grava a resolução e a fila no mesmo ficheiro e envia apenas aos disposit
     assert.ok(saved.resolution.completedAt);
     assert.ok(saved.resolution.completedBy.id);
     assert.equal(saved.photoUris.length, 1);
-    const visible = (await api.request('/snapshot', { token: other })).occurrences.find((entry) => entry.id === id);
-    assert.equal(visible.status, 'resolvida');
-    assert.deepEqual(visible.history, []);
 
     await api.flush();
     await api.flush();
@@ -164,4 +171,24 @@ test('repete falhas temporárias, remove dispositivos inválidos e cancela a fil
     await api.flush();
     assert.equal(deliveries.length, 2);
     await api.request('/snapshot', { token: reporter, status: 401 });
+});
+
+test('exige descrição ou fotografia para criar ocorrências pela API', async (t) => {
+    const start = await open(t);
+    const api = await start();
+    const token = await signIn(api, 'joao');
+    const create = (details, status = 200) => api.request('/occurrences', {
+        method: 'POST', token, status,
+        data: { category: 'iluminacao', location: { building: 'ESTiG', floor: '1', room: '108' }, ...details },
+    });
+    const message = 'Adicione uma descrição ou anexe uma fotografia para continuar.';
+    assert.equal((await create({ description: '' }, 409)).message, message);
+    assert.equal((await create({ description: '   ', photoUris: [] }, 409)).message, message);
+    const text = await create({ description: '  Luz apagada.  ' });
+    assert.equal(text.occurrence.description, 'Luz apagada.');
+    const photos = ['data:image/jpeg;base64,/9j/2Q=='];
+    const photo = await create({ description: '   ', photoUris: photos });
+    const saved = (await api.request('/snapshot', { token })).occurrences.find(({ id }) => id === photo.occurrence.id);
+    assert.equal(saved.description, '');
+    assert.deepEqual(saved.photoUris, photos);
 });
