@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { ArrowButton, IconButton, Select, TextField, UploadButton } from '@/components';
-import { categoryLabels, type Category } from '@/data/occurrences';
+import { categoryLabels, hasOccurrenceContent, occurrenceContentRequiredMessage, type Category } from '@/data/occurrences';
 import { Feedback, Panel, styles } from '@/screens/Screen';
 import { colors, radius, spacing } from '@/theme';
 
@@ -49,6 +49,13 @@ export function ReportDetails({ category, description, photos, attaching, onCate
 }) {
     const [error, setError] = useState('');
     const [categoryOpen, setCategoryOpen] = useState(false);
+    const [continueAttempted, setContinueAttempted] = useState(false);
+    const hasContent = hasOccurrenceContent(description, photos);
+
+    function confirmDetails() {
+        setContinueAttempted(true);
+        if (category && hasContent) onContinue();
+    }
 
     async function addPhotos(fromCamera: boolean) {
         const remaining = maxPhotos - photos.length;
@@ -74,7 +81,7 @@ export function ReportDetails({ category, description, photos, attaching, onCate
             if (result.assets.length > remaining) setError(`Pode anexar até ${maxPhotos} fotografias.`);
             else if (nextPhotos.length !== prepared.length) setError('Não foi possível preparar todas as fotografias.');
         } catch {
-            setError('Não foi possível obter a fotografia. Tente novamente ou continue sem anexos.');
+            setError('Não foi possível obter a fotografia. Tente novamente.');
         } finally {
             onAttaching(false);
         }
@@ -82,16 +89,17 @@ export function ReportDetails({ category, description, photos, attaching, onCate
 
     return (
         <>
-            <Text accessibilityRole="header" style={styles.heading}>Detalhes da ocorrência</Text>
             <Panel style={categoryOpen ? { zIndex: 1 } : undefined}>
                 <Select label="Categoria" options={categoryOptions} value={category} onChange={onCategory}
+                    error={continueAttempted && !category ? 'Selecione uma categoria.' : undefined}
                     open={categoryOpen} onOpenChange={setCategoryOpen} />
                 <TextField label="Descrição" variant="textarea" maxLength={2000}
-                    placeholder="Descreva o problema encontrado" value={description} onChangeText={onDescription} />
+                    placeholder="Descreva o problema encontrado" value={description} onChangeText={onDescription}
+                    helperText="Pode anexar uma fotografia em vez de preencher a descrição." />
             </Panel>
             <Panel>
                 <Text accessibilityRole="header" style={styles.sectionTitle}>Fotografias</Text>
-                <Text style={styles.muted}>{photos.length} de {maxPhotos} fotografias opcionais</Text>
+                <Text style={styles.muted}>{photos.length} de {maxPhotos} fotografias anexadas</Text>
                 <View style={photoStyles.actions}>
                     <UploadButton label="Anexar foto" style={photoStyles.upload} disabled={attaching || photos.length >= maxPhotos}
                         onPress={() => addPhotos(false)} />
@@ -110,7 +118,8 @@ export function ReportDetails({ category, description, photos, attaching, onCate
                     ))}
                 </View>
             </Panel>
-            <ArrowButton title="Rever ocorrência" disabled={attaching || !category || !description.trim()} onPress={onContinue} />
+            {continueAttempted && !hasContent ? <Feedback error>{occurrenceContentRequiredMessage}</Feedback> : null}
+            <ArrowButton title="Confirmar Ocorrência" disabled={attaching} onPress={confirmDetails} />
         </>
     );
 }
