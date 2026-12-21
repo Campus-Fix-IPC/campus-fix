@@ -6,6 +6,7 @@ import { useCampus } from '@/data/useCampus';
 
 import {
     categoryLabels,
+    formatLocation,
     responsibleServices,
 } from '@/data/occurrences';
 
@@ -100,18 +101,7 @@ export default function OccurrenceScreen() {
                                 </View>
 
                                 <View style={localStyles.locationText}>
-                                    <Text style={styles.strong}>
-                                        {occurrence.location.building}
-                                    </Text>
-
-                                    <Text style={styles.muted}>
-                                        {[
-                                            occurrence.location.floor,
-                                            occurrence.location.room,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </Text>
+                                    <Text style={styles.body}>{formatLocation(occurrence.location)}</Text>
                                 </View>
                             </View>
                         </Panel>
@@ -124,7 +114,7 @@ export default function OccurrenceScreen() {
 
                         <Panel>
                             <Text style={styles.body}>
-                                {occurrence.description}
+                                {occurrence.description || 'Sem descrição.'}
                             </Text>
                         </Panel>
                     </View>
