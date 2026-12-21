@@ -30,6 +30,10 @@ export const statusLabels = {
 } as const;
 
 export type OccurrenceStatus = keyof typeof statusLabels;
+export function isCompleted(status: OccurrenceStatus) {
+    return status === 'resolvida';
+}
+
 export type TechnicalStatus = Exclude<OccurrenceStatus, 'submetida'>;
 
 export const technicalStatuses = (Object.keys(statusLabels) as OccurrenceStatus[])
@@ -38,9 +42,15 @@ export const technicalStatuses = (Object.keys(statusLabels) as OccurrenceStatus[
 export type NewOccurrence = {
     category: Category;
     description: string;
-    location: { building: string; floor: string; room: string };
+    location: { city?: string; building: string; floor: string; room: string; roomDescription?: string };
     photoUris?: readonly string[];
 };
+
+export const occurrenceContentRequiredMessage = 'Adicione uma descrição ou anexe uma fotografia para continuar.';
+
+export function hasOccurrenceContent(description: string, photoUris: readonly string[] = []) {
+    return Boolean(description.trim()) || photoUris.some((uri) => Boolean(uri.trim()));
+}
 
 type Actor = { id: string; name: string };
 
@@ -91,6 +101,22 @@ export type Occurrence = NewOccurrence & {
 
 export const dayInMs = 24 * 60 * 60 * 1000;
 
-export function formatLocation({ building, floor, room }: NewOccurrence['location']) {
-    return [building, floor, room].filter(Boolean).join(' · ');
+export function formatLocation({ city, building, floor, room, roomDescription }: NewOccurrence['location']) {
+    return [city, building, floor, room, roomDescription].filter(Boolean).join(' · ');
+}
+
+function normalizeSearch(value: string) {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+export function occurrenceSearchTerms(search: string) {
+    return normalizeSearch(search).split(/\s+/).filter(Boolean);
+}
+
+export function matchesOccurrenceSearch(item: Occurrence, terms: readonly string[]) {
+    if (!terms.length) return true;
+    const searchable = normalizeSearch([
+        item.id, item.description, categoryLabels[item.category], formatLocation(item.location), statusLabels[item.status],
+    ].join(' '));
+    return terms.every((term) => searchable.includes(term));
 }
