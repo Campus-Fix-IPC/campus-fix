@@ -36,8 +36,8 @@ export function ConfirmDialog({
     style,
 }: DialogProps) {
     const content = actions ?? [
-        <Button key="cancel" title={cancelLabel} variant="secondary" size="sm" onPress={onCancel} />,
-        <Button key="confirm" title={confirmLabel} variant="primary" size="sm" onPress={onConfirm} />,
+        <Button key="cancel" title={cancelLabel} variant="secondary" size="sm" onPress={onCancel} style={styles.button} />,
+        <Button key="confirm" title={confirmLabel} variant="primary" size="sm" onPress={onConfirm} style={styles.button} />,
     ];
 
     return (
@@ -136,11 +136,10 @@ const styles = StyleSheet.create({
     actions: {
         width: '100%',
         flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: spacing.m,
         paddingTop: spacing.s,
     },
-    action: {
-        flex: 1,
-        minWidth: 0,
-    },
+    action: { flexGrow: 1, flexBasis: 105 },
+    button: { minWidth: 0, paddingHorizontal: spacing.s },
 });
