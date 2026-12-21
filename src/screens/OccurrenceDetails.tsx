@@ -21,7 +21,7 @@ export function OccurrenceDetails({ occurrence }: { occurrence: Occurrence }) {
                 { label: 'Localização', value: formatLocation(location) },
                 { label: 'Submetida em', value: formatDateTime(createdAt) },
                 { label: 'Serviço responsável', value: responsibleServices[category] },
-                { label: 'Descrição', value: description },
+                { label: 'Descrição', value: description || 'Sem descrição' },
             ]} />
             {photoUris?.map((uri, index) => (
                 <Image key={`${uri}:${index}`} source={{ uri }} resizeMode="contain" style={detailStyles.photo}
