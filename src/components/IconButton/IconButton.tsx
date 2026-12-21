@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon/Icon';
-import { colors, radius } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 
 // Figma: Botão fechar modal 535:1348 (variant 'outline'),
 // Controlo de câmara 535:1361 — Lanterna 535:1362 / Alternar câmara 535:1364 (variant 'subtle')
@@ -15,6 +15,8 @@ type Props = {
     variant?: IconButtonVariant;
     /** Estado ligado (ex.: lanterna acesa). Quando definido, o botão comporta-se como toggle. */
     selected?: boolean;
+    expanded?: boolean;
+    badge?: number;
     disabled?: boolean;
     size?: number;
     style?: StyleProp<ViewStyle>;
@@ -26,6 +28,8 @@ export function IconButton({
     onPress,
     variant = 'outline',
     selected,
+    expanded,
+    badge = 0,
     disabled = false,
     size = 56,
     style,
@@ -37,6 +41,7 @@ export function IconButton({
             accessibilityRole="button"
             accessibilityLabel={accessibilityLabel}
             accessibilityState={{ disabled, selected }}
+            aria-expanded={expanded}
             disabled={disabled}
             onPress={onPress}
             onHoverIn={() => setHovered(true)}
@@ -45,13 +50,14 @@ export function IconButton({
                 styles.base,
                 { width: size, height: size },
                 variant === 'outline' ? styles.outline : styles.subtle,
-                (hovered || selected) && styles.hovered,
+                (hovered || selected || expanded) && styles.hovered,
                 pressed && styles.pressed,
                 disabled && styles.disabled,
                 style,
             ]}
         >
             <Icon name={icon} size={24} color={selected ? colors.brand.primary : colors.text.primary} />
+            {badge > 0 ? <Text aria-hidden style={styles.badge}>{badge}</Text> : null}
         </Pressable>
     );
 }
@@ -82,6 +88,11 @@ const styles = StyleSheet.create({
     pressed: {
         backgroundColor: colors.brand.pressedBg,
         borderColor: colors.brand.primaryDark,
+    },
+    badge: {
+        position: 'absolute', top: 2, right: 2, minWidth: 17, paddingHorizontal: 3,
+        backgroundColor: colors.brand.primary, color: colors.text.inverse, borderRadius: radius.full,
+        fontFamily: fonts.bold, fontSize: 11, lineHeight: 17, textAlign: 'center',
     },
     disabled: {
         opacity: 0.5,
