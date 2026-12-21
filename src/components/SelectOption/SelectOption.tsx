@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import CheckIcon from '@/assets/icons/check.svg';
+import { Icon, type IconName } from '@/components/Icon';
 import { colors, fonts, spacing } from '@/theme';
 
 type Props = {
     label: string;
+    icon?: IconName;
     selected?: boolean;
     onPress?: () => void;
     disabled?: boolean;
@@ -13,7 +15,7 @@ type Props = {
 };
 
 // Seletor/Opção (Figma 535:1116) — Normal 535:1117 / Selecionada 535:1119
-export function SelectOption({ label, selected = false, onPress, disabled = false, style }: Props) {
+export function SelectOption({ label, icon, selected = false, onPress, disabled = false, style }: Props) {
     const [hovered, setHovered] = useState(false);
 
     return (
@@ -34,6 +36,7 @@ export function SelectOption({ label, selected = false, onPress, disabled = fals
                 style,
             ]}
         >
+            {icon ? <Icon name={icon} size={20} /> : null}
             <Text style={[styles.label, selected && styles.labelSelected]} numberOfLines={1}>
                 {label}
             </Text>
@@ -44,7 +47,7 @@ export function SelectOption({ label, selected = false, onPress, disabled = fals
 
 const styles = StyleSheet.create({
     option: {
-        height: 40,
+        minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
