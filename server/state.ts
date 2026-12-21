@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import type { SavedProfiles } from '../src/data/demo';
 import type { pushPayload } from './push';
 
 export type Session = { id: string; userId: string; expiresAt: number };
@@ -17,6 +18,7 @@ export type PushJob = {
 type State = {
     version: 1;
     occurrences: string | null;
+    profiles?: SavedProfiles;
     sessions: Session[];
     devices: Device[];
     jobs: PushJob[];
