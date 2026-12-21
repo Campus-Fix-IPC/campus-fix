@@ -53,8 +53,7 @@ src/
 │   ├── _layout.tsx     # layout raiz: carrega as fontes e define o Stack
 │   ├── index.tsx       # login e entrada por perfil
 │   ├── (utilizador)/   # rotas protegidas dos Módulos 1–3
-│   ├── servicos/      # fila e detalhe técnico do Módulo 4
-│   └── design-system.tsx # catálogo de componentes
+│   └── servicos/      # fila e detalhe técnico do Módulo 4
 ├── components/         # componentes do design system, um por pasta
 ├── data/               # contas de demonstração e dados locais partilhados
 ├── screens/            # elementos partilhados entre rotas
@@ -78,7 +77,6 @@ import { Icon } from '@/components/Icon';
 | Rota | Ficheiro | Acesso | Ecrã |
 |---|---|---|---|
 | `/` | `src/app/index.tsx` | Público | Login. Uma sessão válida abre o ecrã inicial do perfil. |
-| `/design-system` | `src/app/design-system.tsx` | Público | Catálogo de componentes reutilizáveis. |
 | `/inicio` | `src/app/(utilizador)/inicio.tsx` | Utilizador comum | Página inicial dos Módulos 1, 2 e 3. |
 | `/reportar` | `src/app/(utilizador)/reportar.tsx` | Utilizador comum | Localização manual, detalhes, fotografias, revisão e confirmação. Use `?modo=qr` para começar pelo leitor de QR. |
 | `/ocorrencias` | `src/app/(utilizador)/ocorrencias/index.tsx` | Utilizador comum | Pesquisa, filtros e ordenação da lista geral de ocorrências. |
@@ -103,11 +101,11 @@ As quatro contas de demonstração usam inicialmente a palavra-passe `CampusFix2
 | `manutencao@campusfix.test` | Técnico | Limpeza, Infraestruturas, Iluminação e Climatização |
 | `tecnologia@campusfix.test` | Técnico | Informática e Multimédia |
 
-1. Entre como João e use **Reportar ocorrência sem QR code** na página inicial. Selecione escola, piso e sala, escolha **Iluminação**, descreva o problema e anexe fotografias se quiser. Reveja os dados, confirme e anote o identificador gerado.
+1. Entre como João e use **Reportar ocorrência sem QR code** na página inicial. Selecione cidade, escola, piso e sala ou zona, escolha **Iluminação**, descreva o problema e anexe fotografias se quiser. Reveja os dados, confirme e anote o identificador gerado.
 2. Entre como técnico de Manutenção e procure o identificador na fila. Pode combinar os filtros de estado, categoria e antiguidade. Use **Manter estado atual** para deixar uma nota, ou selecione **Resolvida** e guarde um resumo técnico. O fecho regista a hora e o responsável.
-3. Volte à conta do João. Em **Acompanhar ocorrência**, procure pelo identificador para verificar o estado e os anexos. Em **Minhas ocorrências**, abra o histórico para ver as mudanças, as notas e o resumo técnico.
+3. Volte à conta do João e confira a alteração de **Concluídas** no painel inicial. **Ocorrências** e **Minhas ocorrências**, no menu de perfil, listam as ocorrências por concluir. O técnico do serviço pode pesquisar a ocorrência resolvida e consultar o resumo técnico.
 
-A localização por QR usa o mesmo catálogo de demonstração da seleção manual. Para testar, gere um QR com o conteúdo `campusfix://localizacao/estig/1/106` e leia-o no próprio app. O código preenche ESTiG, Piso 1 e Sala 106, que podem ser revistos antes de continuar. Na web, a câmara requer HTTPS ou localhost. A seleção manual continua disponível se a câmara estiver indisponível.
+A localização por QR usa o mesmo catálogo de demonstração da seleção manual. Para testar, gere um QR com o conteúdo `campusfix://localizacao/estig/1/106` e leia-o no próprio app. O código preenche Bragança, ESTiG, Piso 1 e Sala 106, que podem ser revistos antes de continuar. Na web, a câmara requer HTTPS ou localhost. A seleção manual continua disponível se a câmara estiver indisponível.
 
 O AsyncStorage guarda a sessão e as ocorrências na instalação local ou no perfil do navegador. Terminar sessão só remove a sessão. A sincronização acontece entre ecrãs, contas e separadores abertos na mesma origem web. Ao recarregar um separador, a app restaura a última sessão guardada nesse navegador. Cada dispositivo ou perfil de navegador tem os seus próprios dados de demonstração.
 
@@ -131,7 +129,7 @@ A demonstração com cache local é o modo predefinido do GitHub Pages e do APK 
 
 A API escuta por predefinição em `127.0.0.1:3000`. Use `CAMPUS_FIX_HOST` e `CAMPUS_FIX_PORT` para alterar o endereço de escuta. As credenciais FCM/APNs e o token de envio pertencem ao ambiente que os utiliza e devem ficar fora do Git. O projeto Expo e as credenciais Android/iOS seguem os passos da [documentação de push do Expo](https://docs.expo.dev/push-notifications/push-notifications-setup/).
 
-Na build nativa configurada, entre como utilizador comum, abra **Minhas ocorrências**, toque em **Ativar notificações** e autorize no dispositivo. Uma mudança guardada pelo técnico cria uma notificação para o autor. Ao tocar nela, o app abre a ocorrência. A API entrega as mudanças no ecrã da própria conta em uso, e outras sessões ligadas consultam as atualizações a cada cinco segundos enquanto o app estiver aberto.
+Na build nativa configurada, entre como utilizador comum, abra **Minhas ocorrências** no menu de perfil, toque em **Ativar notificações** e autorize no dispositivo. Uma mudança guardada pelo técnico cria uma notificação para o autor. Ao tocar nela, o app abre a ocorrência se estiver por concluir e regressa ao início se já estiver resolvida. A API entrega as mudanças no ecrã da própria conta em uso, e outras sessões ligadas consultam as atualizações a cada cinco segundos enquanto o app estiver aberto.
 
 `npm run test:server` valida a fila e os recibos com respostas simuladas do Expo. A confirmação de entrega num dispositivo físico depende de uma build com as credenciais da equipa.
 
@@ -200,8 +198,6 @@ Cada componente fica em `src/components/<Nome>/` e pode ser importado de `@/comp
 import { Button, StatusBadge, TextField } from '@/components';
 ```
 
-Abra **Catálogo de componentes** no ecrã de login, na página inicial do utilizador ou na fila de trabalho. Na web, também é possível abrir diretamente `/design-system`.
-
 **Botões e ações**
 
 | Componente | Para quê | Props principais |
@@ -209,7 +205,7 @@ Abra **Catálogo de componentes** no ecrã de login, na página inicial do utili
 | `Button` | botão primário ou secundário | `title`, `variant` (`primary` \| `secondary`), `size` (`sm` \| `md` \| `lg` \| `xl`), `icon`, `disabled` |
 | `ArrowButton` | botão mobile com rótulo à esquerda e seta à direita | `title`, `variant`, `icon` |
 | `ActionTile` | blocos grandes da página inicial (reportar / ler QR code) | `variant` (`report` \| `qr-code`), `size` |
-| `ActionCard` | cartão "Acompanhar ocorrência" | `title`, `icon` |
+| `ActionCard` | cartão "Ocorrências" | `title`, `icon` |
 | `TextLink` | link de texto ("Esqueci a palavra-passe") | `title`, `onPress` |
 | `BackButton` | seta de voltar (mobile) | `onPress` |
 | `IconButton` | fechar modal, lanterna, alternar câmara | `icon`, `variant` (`outline` \| `subtle`), `selected` |
