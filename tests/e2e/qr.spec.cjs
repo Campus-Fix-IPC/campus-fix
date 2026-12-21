@@ -47,11 +47,16 @@ test('preenche escola, piso e sala ao ler o QR pela câmara', async ({ baseURL }
         await page.getByRole('textbox', { name: 'Email institucional' }).fill('joao@campusfix.test');
         await page.getByLabel('Palavra-passe').fill('CampusFix2026');
         await page.getByRole('button', { name: 'Iniciar sessão' }).click();
-        await page.getByRole('button', { name: 'Reportar ocorrência com QR code' }).click();
+        await page.getByRole('button', { name: 'Reportar ocorrência sem QR code' }).click();
+        await page.getByRole('button', { name: 'Ler código QR', exact: true }).click();
         await page.getByRole('button', { name: 'Abrir câmara', exact: true }).click();
+        await expect(page.getByRole('radio', { name: 'Bragança' })).toBeChecked({ timeout: 15_000 });
         await expect(page.getByRole('combobox', { name: /^Escola/ })).toHaveText('ESTiG', { timeout: 15_000 });
         await expect(page.getByRole('combobox', { name: /^Piso/ })).toHaveText('Piso 1');
         await expect(page.getByRole('combobox', { name: /^Sala ou zona/ })).toHaveText('Sala 106');
+        await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Detalhes' })).toBeVisible();
+        await expect(page.getByRole('combobox', { name: /^Categoria/ })).toBeVisible();
     } finally {
         await browser.close();
     }
