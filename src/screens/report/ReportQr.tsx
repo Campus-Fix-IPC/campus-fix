@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -19,6 +20,7 @@ export function ReportQr({ onLocation, onManual }: {
     const [starting, setStarting] = useState(false);
     const scanned = useRef(false);
     const { width } = useWindowDimensions();
+    const focused = useIsFocused();
 
     async function startCamera() {
         if (starting) return;
@@ -59,7 +61,7 @@ export function ReportQr({ onLocation, onManual }: {
                 <Text style={styles.muted}>Enquadre o código QR afixado na sala ou zona.</Text>
             </View>
             <QrFrame size={Math.min(264, width - spacing.xl * 2)} style={qrStyles.frame}>
-                {active ? <CameraView style={StyleSheet.absoluteFill} facing="back"
+                {active && focused ? <CameraView style={StyleSheet.absoluteFill} facing="back"
                     barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={scan}
                     onMountError={() => {
                         setActive(false);
