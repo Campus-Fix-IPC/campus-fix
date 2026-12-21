@@ -30,6 +30,13 @@ export const demoAccounts: readonly { profile: Account; password: string }[] = [
 ];
 
 export type { Account };
+export type ProfileDetails = Pick<Account, 'name' | 'email'>;
+export type SavedProfiles = Partial<Record<string, ProfileDetails>>;
+
+export function resolveAccountProfile(profile: Account, saved: SavedProfiles): Account {
+    const details = saved[profile.id];
+    return details ? { ...profile, name: details.name, email: details.email } : profile;
+}
 
 const examples: {
     category: Category;
