@@ -42,7 +42,7 @@ export function OccurrenceList({ occurrences, onOpen, empty }: {
                     style={({ pressed }) => [listStyles.row, pressed && listStyles.pressed]}>
                     <View style={listStyles.information}>
                         <Text style={styles.strong}>{entry.id} · {categoryLabels[entry.category]}</Text>
-                        <Text style={styles.body} numberOfLines={2}>{entry.description}</Text>
+                        {entry.description ? <Text style={styles.body} numberOfLines={2}>{entry.description}</Text> : null}
                         <Text style={styles.muted}>{formatLocation(entry.location)} · {formatDateTime(entry.createdAt)}</Text>
                         <OccurrenceStatusBadge status={entry.status} />
                     </View>
