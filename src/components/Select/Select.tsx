@@ -25,6 +25,7 @@ type Props<T extends string | number> = {
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     maxMenuHeight?: number;
+    inlineMenu?: boolean;
     style?: StyleProp<ViewStyle>;
 };
 
@@ -44,6 +45,7 @@ export function Select<T extends string | number>({
     open: openProp,
     onOpenChange,
     maxMenuHeight = 280,
+    inlineMenu = false,
     style,
 }: Props<T>) {
     const [openState, setOpenState] = useState(false);
@@ -69,7 +71,7 @@ export function Select<T extends string | number>({
     };
 
     return (
-        <View style={[styles.container, open && styles.containerOpen, disabled && fieldStyles.disabled, style]}>
+        <View style={[styles.container, open && !inlineMenu && styles.containerOpen, disabled && fieldStyles.disabled, style]}>
             {label ? <FieldLabel nativeID={labelId}>{label}</FieldLabel> : null}
             <View>
                 <Pressable
@@ -88,7 +90,8 @@ export function Select<T extends string | number>({
                     accessibilityRole="combobox"
                     accessibilityLabel={label ? `${label}: ${selected?.label ?? placeholder}` : selected?.label ?? placeholder}
                     accessibilityLabelledBy={label ? labelId : undefined}
-                    accessibilityState={{ expanded: open, disabled }}
+                    aria-expanded={open}
+                    aria-disabled={disabled}
                     style={({ pressed }) => [
                         fieldStyles.base,
                         styles.trigger,
@@ -104,8 +107,8 @@ export function Select<T extends string | number>({
                     </Text>
                     <ChevronDown width={20} height={20} color={open ? colors.brand.primary : colors.text.primary} />
                 </Pressable>
-                {open ? (
-                    <View style={styles.menu} accessibilityRole="menu">
+                {open && !disabled ? (
+                    <View style={[styles.menu, inlineMenu ? styles.menuInline : styles.menuOverlay]} accessibilityRole="menu">
                         <ScrollView style={{ maxHeight: maxMenuHeight }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
                             {options.map((option) => (
                                 <SelectOption
@@ -158,11 +161,9 @@ const styles = StyleSheet.create({
         fontSize: 17,
         color: colors.text.primary,
     },
+    menuInline: { marginTop: MENU_GAP },
+    menuOverlay: { position: 'absolute', top: FIELD_HEIGHT + MENU_GAP, left: 0, right: 0 },
     menu: {
-        position: 'absolute',
-        top: FIELD_HEIGHT + MENU_GAP,
-        left: 0,
-        right: 0,
         padding: spacing.s,
         borderWidth: 1,
         borderColor: colors.border.default,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,7 +11,7 @@ import { colors, fonts, radius, spacing } from '@/theme';
 // - 'logo-logout' Tipo=Logo+Sair (535:1728)
 // - 'back-logo'   Tipo=Voltar+Logo (535:1733)
 // - 'back-title'  Tipo=Voltar+Título (535:1740)
-export type AppHeaderVariant = 'logo' | 'logo-logout' | 'back-logo' | 'back-title';
+export type AppHeaderVariant = 'logo' | 'logo-logout' | 'logo-profile' | 'back-logo' | 'back-title';
 
 type Props = {
     variant?: AppHeaderVariant;
@@ -19,49 +19,46 @@ type Props = {
     title?: string;
     onBack?: () => void;
     onLogout?: () => void;
+    profileAction?: ReactNode;
     // Acrescenta o inset superior (status bar / notch) ao padding. Desligar se o ecrã já o tratar.
     safeArea?: boolean;
     style?: StyleProp<ViewStyle>;
 };
 
-const BUTTON_SIZE = 36;
+const BUTTON_SIZE = 48;
 const LOGO_HEIGHT = 42;
 const DIVIDER_WIDTH = 1;
 
-export function AppHeader({ variant = 'logo', title = '', onBack, onLogout, safeArea = true, style }: Props) {
+export function AppHeader({ variant = 'logo', title = '', onBack, onLogout, profileAction, safeArea = true, style }: Props) {
     const insets = useSafeAreaInsets();
     const topInset = safeArea ? insets.top : 0;
     const hasBack = variant === 'back-logo' || variant === 'back-title';
+    const hasProfile = variant === 'logo-profile';
     const contentHeight = variant === 'back-title' ? 72 : 74;
 
     return (
         <View
             style={[
                 styles.header,
-                { minHeight: contentHeight + topInset, paddingTop: spacing.l + topInset },
-                variant === 'logo' ? styles.centered : styles.spaced,
+                { minHeight: contentHeight + topInset, paddingTop: spacing.s + topInset },
                 style,
             ]}
         >
-            {hasBack ? (
-                <HeaderButton icon="back" accessibilityLabel="Voltar" onPress={onBack} />
-            ) : variant === 'logo-logout' ? (
-                <View style={styles.spacer} />
-            ) : null}
+            {hasBack ? <HeaderButton icon="back" accessibilityLabel="Voltar" onPress={onBack} /> : null}
 
             {variant === 'back-title' ? (
-                <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
+                <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
                     {title}
                 </Text>
             ) : (
-                <Logo variant="campus-fix-shadow" height={LOGO_HEIGHT} />
+                <View style={styles.logoSlot}>
+                    <Logo variant="campus-fix-shadow" height={LOGO_HEIGHT} />
+                </View>
             )}
 
             {variant === 'logo-logout' ? (
                 <HeaderButton icon="logout" accessibilityLabel="Sair" onPress={onLogout} />
-            ) : hasBack ? (
-                <View style={styles.spacer} />
-            ) : null}
+            ) : hasProfile ? profileAction : null}
         </View>
     );
 }
@@ -98,33 +95,25 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingBottom: spacing.l - DIVIDER_WIDTH,
+        gap: spacing.m,
+        paddingHorizontal: spacing.l,
+        paddingBottom: spacing.s,
         backgroundColor: colors.surface.page,
         borderBottomWidth: DIVIDER_WIDTH,
         borderBottomColor: colors.border.default,
     },
-    centered: {
-        justifyContent: 'center',
-    },
-    spaced: {
-        justifyContent: 'space-between',
-    },
-    spacer: {
-        width: BUTTON_SIZE,
-        height: BUTTON_SIZE,
-    },
+    logoSlot: { flex: 1, alignItems: 'flex-start' },
     title: {
         flex: 1,
         // Figma: 16px SemiBold (sem token tipográfico equivalente)
         fontFamily: fonts.semibold,
         fontSize: 16,
         color: colors.text.primary,
-        textAlign: 'center',
     },
     button: {
         width: BUTTON_SIZE,
         height: BUTTON_SIZE,
+        flexShrink: 0,
         borderRadius: radius.md,
         alignItems: 'center',
         justifyContent: 'center',

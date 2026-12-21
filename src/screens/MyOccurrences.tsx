@@ -26,7 +26,7 @@ export function MyOccurrences() {
         <Screen header={<AppHeader variant="back-title" title="Minhas ocorrências" onBack={goBack} />}>
             <OccurrenceNotifications />
             <OccurrenceList occurrences={[...occurrences].sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
-                empty="Ainda não submeteu ocorrências."
+                empty="Não tem ocorrências por concluir."
                 onOpen={(id) => router.push({ pathname: '/minhas-ocorrencias/[id]', params: { id } })} />
         </Screen>
     );

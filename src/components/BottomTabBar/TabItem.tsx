@@ -8,7 +8,7 @@ import { colors, radius } from '@/theme';
 export type TabDestination = 'search' | 'home' | 'report';
 
 export const tabDestinations: Record<TabDestination, { icon: IconName; label: string }> = {
-    search: { icon: 'search', label: 'Pesquisa' },
+    search: { icon: 'search', label: 'Ocorrências' },
     home: { icon: 'home', label: 'Início' },
     report: { icon: 'create-report', label: 'Reportar' },
 };
@@ -16,11 +16,12 @@ export const tabDestinations: Record<TabDestination, { icon: IconName; label: st
 type Props = {
     destination: TabDestination;
     active?: boolean;
+    disabled?: boolean;
     onPress?: () => void;
     style?: StyleProp<ViewStyle>;
 };
 
-export function TabItem({ destination, active = false, onPress, style }: Props) {
+export function TabItem({ destination, active = false, disabled = false, onPress, style }: Props) {
     const [hovered, setHovered] = useState(false);
     const { icon, label } = tabDestinations[destination];
 
@@ -29,14 +30,17 @@ export function TabItem({ destination, active = false, onPress, style }: Props) 
             accessibilityRole="tab"
             accessibilityLabel={label}
             aria-selected={active}
+            aria-disabled={disabled}
+            disabled={disabled}
             onPress={onPress}
             onHoverIn={() => setHovered(true)}
             onHoverOut={() => setHovered(false)}
             style={({ pressed }) => [
                 styles.item,
                 active && styles.active,
-                hovered && !active && styles.hovered,
+                hovered && !active && !disabled && styles.hovered,
                 pressed && styles.pressed,
+                disabled && styles.disabled,
                 style,
             ]}
         >
@@ -54,6 +58,7 @@ const styles = StyleSheet.create({
         borderRadius: radius.md,
         overflow: 'hidden',
     },
+    disabled: { opacity: 0.45 },
     active: {
         backgroundColor: colors.brand.softBg,
     },

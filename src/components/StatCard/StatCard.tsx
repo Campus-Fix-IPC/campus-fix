@@ -12,6 +12,7 @@ type Props = {
     value: string | number;
     caption?: string;
     variant?: StatCardVariant;
+    compact?: boolean;
     style?: StyleProp<ViewStyle>;
 };
 
@@ -23,7 +24,7 @@ const BACKGROUNDS: Record<StatCardVariant, string> = {
     done: colors.status.successBg,
 };
 
-export function StatCard({ label, value, caption, variant = 'neutral', style }: Props) {
+export function StatCard({ label, value, caption, variant = 'neutral', compact = false, style }: Props) {
     const inverse = variant === 'highlight';
 
     return (
@@ -32,13 +33,14 @@ export function StatCard({ label, value, caption, variant = 'neutral', style }: 
             accessibilityLabel={[label, String(value), caption].filter(Boolean).join(', ')}
             style={[
                 styles.card,
+                compact && styles.compact,
                 { backgroundColor: BACKGROUNDS[variant] },
                 inverse && styles.cardHighlight,
                 style,
             ]}
         >
-            <Text style={[styles.label, inverse && styles.inverse]}>{label}</Text>
-            <Text style={[styles.value, inverse && styles.inverse]}>{value}</Text>
+            <Text style={[styles.label, compact && styles.compactLabel, inverse && styles.inverse]}>{label}</Text>
+            <Text style={[styles.value, compact && styles.compactValue, inverse && styles.inverse]}>{value}</Text>
             {caption ? <Text style={[styles.caption, inverse && styles.inverse]}>{caption}</Text> : null}
         </View>
     );
@@ -53,6 +55,9 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: colors.border.default,
     },
+    compact: { paddingHorizontal: spacing.s, paddingVertical: spacing.s, alignItems: 'center', justifyContent: 'space-between' },
+    compactLabel: { ...typography.label, textAlign: 'center' },
+    compactValue: typography.pageTitle,
     cardHighlight: {
         // Destaque não tem contorno no Figma; mantém-se 1px da mesma cor para igualar alturas.
         borderColor: colors.brand.primary,

@@ -12,10 +12,11 @@ import {
     type ViewStyle,
 } from 'react-native';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { colors, fonts, spacing } from '@/theme';
 
 import { FieldLabel } from './FieldLabel';
-import { fieldStyles } from './fieldStyles';
+import { FIELD_HEIGHT, FIELD_PADDING_X, fieldStyles } from './fieldStyles';
 
 export type TextFieldVariant = 'text' | 'password' | 'textarea';
 
@@ -29,6 +30,7 @@ type Props = Omit<TextInputProps, 'value' | 'onChangeText' | 'editable' | 'multi
     helperText?: string;
     error?: string;
     disabled?: boolean;
+    leadingIcon?: IconName;
     style?: StyleProp<ViewStyle>;
 };
 
@@ -43,6 +45,7 @@ export function TextField({
     helperText,
     error,
     disabled = false,
+    leadingIcon,
     style,
     onFocus,
     onBlur,
@@ -68,32 +71,40 @@ export function TextField({
     return (
         <View style={[styles.container, disabled && fieldStyles.disabled, style]}>
             {label ? <FieldLabel nativeID={labelId}>{label}</FieldLabel> : null}
-            <TextInput
-                {...inputProps}
-                value={value}
-                onChangeText={onChangeText}
-                placeholder={placeholder}
-                placeholderTextColor={colors.text.secondary}
-                editable={!disabled}
-                multiline={isTextarea}
-                secureTextEntry={isPassword}
-                autoCapitalize={isPassword ? 'none' : inputProps.autoCapitalize}
-                autoCorrect={isPassword ? false : inputProps.autoCorrect}
-                textAlignVertical={isTextarea ? 'top' : 'center'}
-                onFocus={handleFocus}
-                onBlur={handleBlur}
-                accessibilityLabel={accessibilityLabel ?? label}
-                accessibilityLabelledBy={label ? labelId : undefined}
-                accessibilityState={{ disabled }}
-                aria-invalid={error ? true : undefined}
-                style={[
-                    fieldStyles.base,
-                    styles.input,
-                    isTextarea && styles.textarea,
-                    focused && fieldStyles.active,
-                    error ? fieldStyles.error : null,
-                ]}
-            />
+            <View>
+                <TextInput
+                    {...inputProps}
+                    value={value}
+                    onChangeText={onChangeText}
+                    placeholder={placeholder}
+                    placeholderTextColor={colors.text.secondary}
+                    editable={!disabled}
+                    multiline={isTextarea}
+                    secureTextEntry={isPassword}
+                    autoCapitalize={isPassword ? 'none' : inputProps.autoCapitalize}
+                    autoCorrect={isPassword ? false : inputProps.autoCorrect}
+                    textAlignVertical={isTextarea ? 'top' : 'center'}
+                    onFocus={handleFocus}
+                    onBlur={handleBlur}
+                    accessibilityLabel={accessibilityLabel ?? label}
+                    accessibilityLabelledBy={label ? labelId : undefined}
+                    accessibilityState={{ disabled }}
+                    aria-invalid={error ? true : undefined}
+                    style={[
+                        fieldStyles.base,
+                        styles.input,
+                        leadingIcon && styles.inputWithIcon,
+                        isTextarea && styles.textarea,
+                        focused && fieldStyles.active,
+                        error ? fieldStyles.error : null,
+                    ]}
+                />
+                {leadingIcon ? (
+                    <View pointerEvents="none" aria-hidden style={styles.leadingIcon}>
+                        <Icon name={leadingIcon} size={20} color={colors.text.secondary} />
+                    </View>
+                ) : null}
+            </View>
             {message ? (
                 <Text style={[fieldStyles.helperText, error ? fieldStyles.errorText : null]} accessibilityLiveRegion={error ? 'polite' : 'none'}>
                     {message}
@@ -115,6 +126,8 @@ const styles = StyleSheet.create({
         // O contorno nativo do browser é substituído pelo estado "Ativo"
         ...Platform.select({ web: { outlineWidth: 0 } }),
     },
+    inputWithIcon: { paddingLeft: FIELD_PADDING_X + 20 + spacing.s },
+    leadingIcon: { position: 'absolute', top: 0, left: FIELD_PADDING_X, height: FIELD_HEIGHT, justifyContent: 'center' },
     textarea: {
         minHeight: 88,
         paddingVertical: spacing.l,

@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useContext, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { BackHandler, Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { AppHeader, ArrowButton, Button, ConfirmModal, ResultSymbol, SummaryCard, TextLink } from '@/components';
-import { resolveLocation, type LocationSelection } from '@/data/locations';
-import { categoryLabels, formatLocation, type Category, type Occurrence } from '@/data/occurrences';
+import { emptyLocation, resolveLocation, type LocationSelection } from '@/data/locations';
+import { categoryLabels, formatLocation, hasOccurrenceContent, type Category, type Occurrence } from '@/data/occurrences';
 import { persistReportPhotos } from '@/data/reportPhotos';
 import { campusStore, remoteCampusStore, useCampus } from '@/data/useCampus';
 import { formatDateTime } from '@/screens/OccurrenceList';
 import { Feedback, Screen, styles } from '@/screens/Screen';
+import { ReportExitContext } from '@/screens/report/ReportExitContext';
 import { ReportDetails } from '@/screens/report/ReportDetails';
 import { ReportLocation } from '@/screens/report/ReportLocation';
 import { ReportQr } from '@/screens/report/ReportQr';
@@ -22,34 +23,51 @@ export default function ReportEntryScreen() {
     const { modo } = useLocalSearchParams<{ modo?: string }>();
     const { user } = useCampus();
     const [step, setStep] = useState<Step>(modo === 'qr' ? 'qr' : 'location');
-    const [selection, setSelection] = useState<LocationSelection>({ school: '', floor: '', room: '' });
+    const [selection, setSelection] = useState<LocationSelection>(emptyLocation);
     const [category, setCategory] = useState<Category | null>(null);
     const [description, setDescription] = useState('');
     const [photos, setPhotos] = useState<string[]>([]);
     const [attaching, setAttaching] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [cancelOpen, setCancelOpen] = useState(false);
+    const [exitAction, setExitAction] = useState<(() => void) | null>(null);
+    const registerReportExit = useContext(ReportExitContext);
     const [error, setError] = useState('');
     const [created, setCreated] = useState<Occurrence | null>(null);
     const submitting = useRef(false);
     const location = resolveLocation(selection);
 
-    function goHome() {
-        router.replace('/inicio');
-    }
+    const goHome = useCallback(() => router.dismissTo('/inicio'), []);
 
-    function goBack() {
-        if (saving || attaching) return;
-        if (created) goHome();
+    const requestExit = useCallback((leave: () => void) => {
+        if (!submitting.current && !attaching) setExitAction((current) => current ?? leave);
+    }, [attaching]);
+
+    const goBack = useCallback(() => {
+        if (submitting.current || attaching) return;
+        if (created || step === 'qr') goHome();
         else if (step === 'review') setStep('details');
-        else if (step === 'details' || step === 'qr') setStep('location');
-        else if (selection.school || category || description || photos.length) setCancelOpen(true);
-        else if (router.canGoBack()) router.back();
-        else goHome();
-    }
+        else if (step === 'details') setStep('location');
+        else requestExit(() => {
+            if (router.canGoBack()) router.back();
+            else goHome();
+        });
+    }, [attaching, created, goHome, requestExit, step]);
+
+    useFocusEffect(useCallback(() => {
+        if (!created) return registerReportExit?.(requestExit);
+    }, [created, registerReportExit, requestExit]));
+
+    useFocusEffect(useCallback(() => {
+        if (Platform.OS !== 'android') return;
+        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            goBack();
+            return true;
+        });
+        return () => subscription.remove();
+    }, [goBack]));
 
     async function submit() {
-        if (!category || !location || !description.trim() || submitting.current) return;
+        if (!category || !location || !hasOccurrenceContent(description, photos) || submitting.current) return;
         submitting.current = true;
         setSaving(true);
         setError('');
@@ -95,26 +113,32 @@ export default function ReportEntryScreen() {
                         onPhotos={setPhotos} onAttaching={setAttaching} onContinue={() => setStep('review')} /> : null}
                     {step === 'review' && location && category ? (
                         <>
-                            <Text accessibilityRole="header" style={styles.heading}>Rever e confirmar</Text>
-                            <SummaryCard title="Dados da ocorrência" items={[
-                                { label: 'Localização', value: formatLocation(location) },
-                                { label: 'Categoria', value: categoryLabels[category] },
-                                { label: 'Descrição', value: description.trim() },
-                                { label: 'Reportado por', value: user?.name ?? '' },
-                                { label: 'Fotografias', value: String(photos.length) },
-                            ]} />
-                            {photos.map((uri, index) => <Image key={uri} source={{ uri }} resizeMode="contain"
-                                style={reportStyles.preview} accessibilityLabel={`Anexo ${index + 1} para confirmar`} />)}
+                            <View style={reportStyles.summary}>
+                                <Text accessibilityRole="header" style={styles.heading}>Rever e confirmar</Text>
+                                <SummaryCard title="Dados da ocorrência" items={[
+                                    { label: 'Localização', value: formatLocation(location) },
+                                    { label: 'Categoria', value: categoryLabels[category] },
+                                    { label: 'Descrição', value: description.trim() || 'Sem descrição' },
+                                    { label: 'Reportado por', value: user?.name ?? '' },
+                                    { label: 'Fotografias', value: String(photos.length) },
+                                ]} />
+                                {photos.map((uri, index) => <Image key={uri} source={{ uri }} resizeMode="contain"
+                                    style={reportStyles.preview} accessibilityLabel={`Anexo ${index + 1} para confirmar`} />)}
+                            </View>
                             {error ? <Feedback error>{error}</Feedback> : null}
-                            <ArrowButton title={saving ? 'A submeter…' : 'Confirmar ocorrência'} disabled={saving} onPress={submit} />
-                            <TextLink title="Editar detalhes" disabled={saving} onPress={() => setStep('details')} />
+                            <ArrowButton title={saving ? 'A submeter…' : 'Submeter'} disabled={saving} onPress={submit} />
                         </>
                     ) : null}
-                    <TextLink title="Cancelar ocorrência" disabled={saving || attaching} onPress={() => setCancelOpen(true)} />
-                    <ConfirmModal visible={cancelOpen} title="Cancelar ocorrência?"
+                    {step !== 'location' ? (
+                        <TextLink title="Cancelar ocorrência" disabled={saving || attaching} onPress={() => requestExit(goHome)} />
+                    ) : null}
+                    <ConfirmModal visible={exitAction !== null} title="Cancelar ocorrência"
                         message="Os dados introduzidos serão descartados."
-                        cancelLabel="Continuar a editar" confirmLabel="Cancelar ocorrência"
-                        onCancel={() => setCancelOpen(false)} onConfirm={goHome} />
+                        cancelLabel="Voltar" confirmLabel="Confirmar"
+                        onCancel={() => setExitAction(null)} onConfirm={() => {
+                            setExitAction(null);
+                            exitAction?.();
+                        }} />
                 </>
             )}
         </Screen>
@@ -123,5 +147,6 @@ export default function ReportEntryScreen() {
 
 const reportStyles = StyleSheet.create({
     result: { alignItems: 'center', gap: spacing.m, paddingVertical: spacing.xl },
+    summary: { gap: spacing.m },
     preview: { width: '100%', aspectRatio: 16 / 9, backgroundColor: colors.surface.page, borderRadius: radius.md },
 });

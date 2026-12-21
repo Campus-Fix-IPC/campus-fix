@@ -4,15 +4,13 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { colors, radius, spacing, typography } from '@/theme';
 
-export function Screen({ header, footer, children, contentStyle }: {
+export function Screen({ header, children, contentStyle }: {
     header?: ReactNode;
-    footer?: ReactNode;
     children: ReactNode;
     contentStyle?: ViewStyle;
 }) {
     const edges: Edge[] = ['left', 'right'];
     if (!header) edges.push('top');
-    if (!footer) edges.push('bottom');
 
     return (
         <SafeAreaView style={styles.screen} edges={edges}>
@@ -22,7 +20,6 @@ export function Screen({ header, footer, children, contentStyle }: {
                     {children}
                 </ScrollView>
             </KeyboardAvoidingView>
-            {footer}
         </SafeAreaView>
     );
 }

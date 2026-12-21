@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { ArrowButton, Logo, TextField, TextLink } from '@/components';
+import { ArrowButton, Logo, TextField } from '@/components';
 import { campusStore, useCampus } from '@/data/useCampus';
 import { Feedback, Screen, styles } from '@/screens/Screen';
 import { spacing } from '@/theme';
@@ -50,7 +50,6 @@ function SignInForm() {
                 />
                 {error ? <Feedback error>{error}</Feedback> : null}
                 <ArrowButton title={busy ? 'A iniciar sessão…' : 'Iniciar sessão'} disabled={busy} onPress={signIn} />
-                <TextLink title="Catálogo de componentes" disabled={busy} onPress={() => router.push('/design-system')} />
             </View>
         </Screen>
     );

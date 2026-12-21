@@ -1,6 +1,10 @@
-import { demoAccounts, occurrenceId, seedOccurrences, type Account } from './demo';
 import {
-    responsibleServices, technicalStatuses,
+    demoAccounts, occurrenceId, resolveAccountProfile, seedOccurrences,
+    type Account, type ProfileDetails, type SavedProfiles,
+} from './demo';
+import { otherRoom, roomDescriptionLimit } from './locations';
+import {
+    hasOccurrenceContent, isCompleted, occurrenceContentRequiredMessage, responsibleServices, technicalStatuses,
     type NewOccurrence, type Occurrence, type OccurrenceEvent, type OccurrenceUpdate, type StatusChangeEvent,
 } from './occurrences';
 
@@ -12,14 +16,33 @@ type Storage = {
 };
 
 type SavedOccurrences = { nextId: number; occurrences: readonly Occurrence[] };
+export const emptyOccurrenceCounts = { total: 0, completed: 0 };
+
 export type Snapshot = {
     ready: boolean;
     user: Account | null;
     occurrences: readonly Occurrence[];
+    myOccurrenceCounts: typeof emptyOccurrenceCounts;
     pushEnabled?: boolean;
 };
 
+export function commonOccurrenceView(occurrences: readonly Occurrence[], userId: string) {
+    const myOccurrenceCounts = { ...emptyOccurrenceCounts };
+    const visible: Occurrence[] = [];
+    for (const entry of occurrences) {
+        const own = entry.reporterId === userId;
+        const completed = isCompleted(entry.status);
+        if (own) {
+            myOccurrenceCounts.total++;
+            if (completed) myOccurrenceCounts.completed++;
+        }
+        if (!completed) visible.push(own ? entry : { ...entry, history: [], resolution: undefined });
+    }
+    return { occurrences: visible, myOccurrenceCounts };
+}
+
 export const sessionKey = '@campus-fix/session-v1';
+export const profilesKey = '@campus-fix/profiles-v1';
 export const occurrencesKey = '@campus-fix/occurrences-v1';
 type OccurrenceListener = (event: OccurrenceEvent) => void | Promise<void>;
 
@@ -54,16 +77,17 @@ export function createCampusStore(
 ) {
     let data: SavedOccurrences = { nextId: 1, occurrences: [] };
     let savedData: string | null = null;
-    let snapshot: Snapshot = { ready: false, user: null, occurrences: [] };
+    let snapshot: Snapshot = { ready: false, user: null, occurrences: [], myOccurrenceCounts: emptyOccurrenceCounts };
     let pending = Promise.resolve();
     const listeners = new Set<() => void>();
     const events = createOccurrenceEvents();
 
     function publish(user: Account | null) {
-        const occurrences = user?.role === 'technician'
-            ? data.occurrences.filter(({ category }) => responsibleServices[category] === user.service)
-            : user ? data.occurrences : [];
-        snapshot = { ready: true, user, occurrences };
+        const view = user?.role === 'common' ? commonOccurrenceView(data.occurrences, user.id) : {
+            occurrences: user ? data.occurrences.filter(({ category }) => responsibleServices[category] === user.service) : [],
+            myOccurrenceCounts: emptyOccurrenceCounts,
+        };
+        snapshot = { ready: true, user, ...view };
         listeners.forEach((listener) => listener());
     }
 
@@ -93,6 +117,11 @@ export function createCampusStore(
         return true;
     }
 
+    async function readProfiles(): Promise<SavedProfiles> {
+        const saved = await storage.getItem(profilesKey);
+        return saved ? JSON.parse(saved) as SavedProfiles : {};
+    }
+
     return {
         getSnapshot: () => snapshot,
         subscribe(listener: () => void) {
@@ -109,23 +138,42 @@ export function createCampusStore(
                 const occurrences = seedOccurrences(Date.now());
                 await persist({ nextId: occurrences.length + 1, occurrences });
             }
-            publish(demoAccounts.find(({ profile }) => profile.id === userId)?.profile ?? null);
+            const account = demoAccounts.find(({ profile }) => profile.id === userId);
+            publish(account ? resolveAccountProfile(account.profile, await readProfiles()) : null);
         }),
         refreshOccurrences: () => enqueue(async () => {
             if (snapshot.ready && await readOccurrences()) publish(snapshot.user);
         }),
         signIn: (email: string, password: string) => enqueue(async () => {
             const normalizedEmail = email.trim().toLowerCase();
-            const account = demoAccounts.find(({ profile }) => profile.email === normalizedEmail);
+            const profiles = await readProfiles();
+            const account = demoAccounts.find(({ profile }) => resolveAccountProfile(profile, profiles).email === normalizedEmail);
             if (!account || password !== account.password) {
                 throw new Error('Email ou palavra-passe incorretos.');
             }
             await storage.setItem(sessionKey, account.profile.id);
-            publish(account.profile);
+            publish(resolveAccountProfile(account.profile, profiles));
         }),
         signOut: () => enqueue(async () => {
             await storage.removeItem(sessionKey);
             publish(null);
+        }),
+        updateProfile: (input: ProfileDetails) => enqueue(async () => {
+            const { user } = snapshot;
+            if (user?.role !== 'common') throw new Error('Não tem permissão para alterar este perfil.');
+            const name = input.name.trim();
+            const email = input.email.trim().toLowerCase();
+            if (!name || name.length > 100) throw new Error('Indique um nome com até 100 caracteres.');
+            if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                throw new Error('Indique um email válido.');
+            }
+            const profiles = await readProfiles();
+            if (demoAccounts.some(({ profile }) => profile.id !== user.id && resolveAccountProfile(profile, profiles).email === email)) {
+                throw new Error('Este email já está associado a outra conta.');
+            }
+            profiles[user.id] = { name, email };
+            await storage.setItem(profilesKey, JSON.stringify(profiles));
+            publish(resolveAccountProfile(user, profiles));
         }),
         createOccurrence: (input: NewOccurrence) => enqueue(async () => {
             const { user } = snapshot;
@@ -134,13 +182,22 @@ export function createCampusStore(
 
             const description = input.description.trim();
             const location = {
+                city: input.location.city?.trim() || undefined,
                 building: input.location.building.trim(),
                 floor: input.location.floor.trim(),
                 room: input.location.room.trim(),
+                roomDescription: input.location.roomDescription?.trim() || undefined,
             };
             if (!Object.prototype.hasOwnProperty.call(responsibleServices, input.category)
-                || !description || !location.building || !location.room) {
-                throw new Error('Indique a categoria, a localização e a descrição da ocorrência.');
+                || !location.building || !location.room) {
+                throw new Error('Indique a categoria e a localização da ocorrência.');
+            }
+            if (!hasOccurrenceContent(description, input.photoUris)) {
+                throw new Error(occurrenceContentRequiredMessage);
+            }
+
+            if (location.room === otherRoom.label && (!location.roomDescription || location.roomDescription.length > roomDescriptionLimit)) {
+                throw new Error('Descreva o local da ocorrência em até 200 caracteres.');
             }
 
             const occurrence: Occurrence = {
